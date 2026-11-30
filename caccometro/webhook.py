@@ -194,7 +194,7 @@ async def api_recap():
             await application.bot.send_photo(chat_id, miniapp.recap_image(chat_id, user_id, recap), read_timeout=PHOTO_READ_TIMEOUT)
     except (BadRequest, Forbidden):  # in private: the user never started the bot; in a group: the bot cannot write there
         del _shared[user_id]
-        return {'error': 'start' if chat_id == user_id else 'chat', 'bot': BOT_USERNAME}, 403
+        return {'error': 'start' if chat_id == user_id else 'chat', 'bot': BOT_USERNAME.lstrip('@')}, 403
     logger.info("Mini App: recap sent")
     return {'sent': True}
 

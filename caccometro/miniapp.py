@@ -38,7 +38,7 @@ def direct_link(bot_username, chat_id, view=None):
     Returns:
         str: the URL.
     """
-    return f"https://t.me/{bot_username}/{SHORT_NAME}?startapp={chat_id}" + (f'_{view}' if view else '')
+    return f"https://t.me/{bot_username.lstrip('@')}/{SHORT_NAME}?startapp={chat_id}" + (f'_{view}' if view else '')
 
 
 def user_of(init_data, token, now=None):
