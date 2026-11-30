@@ -573,7 +573,7 @@ Seasons are not drawn: they are calendar quarters computed from the dates of the
 
 <p align="center"><img src="images/mini_app_flow.svg" alt="How the Mini App works: you open it, Telegram signs who you are, the server checks signature, chat and membership, sends the data of that chat, the phone draws it" width="600"></p>
 
-The Mini App (#79) is one static page, `assets/webapp/index.html`, served by Flask at `/app`, with its libraries from a CDN and no build step. It opens from the menu button of the private chat or from the button of `/app` in a chat (direct link `t.me/<bot>/app?startapp=<chat_id>`, already on that chat: groups accept only plain URL buttons). The page asks the JSON API of `webhook.py` for the data:
+The Mini App (#79) is one static page, `assets/webapp/index.html`, served by Flask at `/app`, with its libraries from a CDN and no build step. It opens from the menu button of the private chat or from the button of `/app` in a chat (direct link `t.me/<bot>/app?startapp=<chat_id>`, already on that chat: groups accept only plain URL buttons; `BOT_USERNAME` keeps its `@` for the mention check, so the links drop it: phones answer "user not found" to `t.me/@<bot>`). The page asks the JSON API of `webhook.py` for the data:
 
 - every call carries the signed `initData` in `Authorization: tma <initData>`; `miniapp.user_of` checks the signature with the bot token and refuses it after 24 hours (401);
 - The membership check of `webhook.py` runs on the chat of every call: it must have a database (404 otherwise: the API never creates one) and the user must be a member: `getChatMember`, trusted for 5 minutes, refuses who left or was kicked (403); the private chat needs no check;
