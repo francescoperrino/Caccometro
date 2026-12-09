@@ -147,6 +147,7 @@ Configuration: environment variables, date formats and the Rome time zone.
 | --- | --- | --- |
 | `now_rome()` | Current date and time in Rome, without tzinfo (comparable with the naive datetimes used in the code). | `announce`, `arguments`, `charts`, `cmd_conquests`, `cmd_counts`, `cmd_leaderboards`, `cmd_records`, `database`, `messages`, `miniapp`, `webhook` |
 | `easter(year)` | Easter Sunday of a year (anonymous Gregorian algorithm). | only its own module |
+| `is_holiday(day)` | Whether a day is an Italian public holiday. | only its own module |
 | `day_kind(day)` | The kind of an Italian day: public holidays win over weekends, and Saturday counts as a day off. | `messages` |
 | `period_bounds(time_period, date)` | Start and end date of a month or a year. | `cmd_leaderboards`, `database`, `miniapp` |
 

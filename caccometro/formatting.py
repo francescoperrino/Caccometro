@@ -708,6 +708,11 @@ def _poop_sentences():
         ("weekend", None): [tr("{name} fa 💩 nel fine settimana: niente fretta, niente sveglia."),
                             tr("Nessun ufficio da cui scappare oggi: {name} se la prende comoda."),
                             tr("Giorno libero, trono occupato: {name} si gode il riposo.")],
+        # a bridge: not an official day off, so the sentences fit both who works and who is off
+        ("bridge", None): [tr("Ponte o non ponte, {name} fa 💩 lo stesso."),
+                           tr("{name} è in ufficio o in ponte? La 💩 non lo dice."),
+                           tr("Oggi c'è chi lavora e chi fa ponte: {name} intanto fa 💩."),
+                           tr("Giorno a metà: {name} è in ponte o al lavoro? Il trono non giudica.")],
         ("holiday", None): [tr("{name} festeggia con una 💩: oggi non lavora nessuno."),
                             tr("Giorno di festa, e anche il bagno fa la sua parte: bravo {name}."),
                             tr("Festivo per tutti, tranne che per l'intestino di {name}.")],
@@ -738,12 +743,12 @@ def _poop_pool(hour, count, day_kind="work"):
 
     The first and the 3rd or more 💩 of the day have their own sentences: those of their time slot when there are
     some, else the slot's ones with the generic ones and those of that count. The 2nd has the slot and the generic ones.
-    The work jokes are only added on working days; weekends and holidays have their own sentences.
+    The work jokes are only added on working days; weekends and holidays have their own sentences, a bridge has ambiguous ones.
 
     Args:
         hour (int): the Italian hour, 0 to 23.
         count (int): which 💩 of the day it is.
-        day_kind (str): "work", "weekend" or "holiday", from config.day_kind.
+        day_kind (str): "work", "weekend", "holiday" or "bridge", from config.day_kind.
 
     Returns:
         list: the sentences, with a {name} to fill.
@@ -752,7 +757,7 @@ def _poop_pool(hour, count, day_kind="work"):
     kind = "first" if count == 1 else "third" if count >= 3 else None
     if (kind, slot) in sentences:
         return sentences[(kind, slot)]
-    of_the_day = sentences.get(("work", slot), []) if day_kind == "work" else sentences[(day_kind, None)]
+    of_the_day = sentences.get(("work", slot) if day_kind == "work" else (day_kind, None), [])
     return sentences[slot] + of_the_day + sentences["any"] + sentences.get((kind, None), [])
 
 
@@ -763,7 +768,7 @@ def poop_sentence(name, hour, count, day_kind="work"):
         name (str): the user's name.
         hour (int): the Italian hour the 💩 was sent.
         count (int): which 💩 of the day it is.
-        day_kind (str): "work", "weekend" or "holiday".
+        day_kind (str): "work", "weekend", "holiday" or "bridge".
 
     Returns:
         str: the sentence.

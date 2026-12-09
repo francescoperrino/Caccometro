@@ -56,18 +56,38 @@ def easter(year):
     return date(year, month, day + 1)
 
 
-def day_kind(day):
-    """The kind of an Italian day: public holidays win over weekends, and Saturday counts as a day off.
+def is_holiday(day):
+    """Whether a day is an Italian public holiday.
 
     Args:
         day (date): the day.
 
     Returns:
-        str: "holiday" (fixed holidays, Easter and Easter Monday), "weekend" (Saturday, Sunday) or "work".
+        bool: True for the fixed holidays, Easter and Easter Monday.
     """
-    if (day.month, day.day) in HOLIDAYS or day in (easter(day.year), easter(day.year) + timedelta(days=1)):
+    return (day.month, day.day) in HOLIDAYS or day in (easter(day.year), easter(day.year) + timedelta(days=1))
+
+
+def day_kind(day):
+    """The kind of an Italian day: public holidays win over weekends, and Saturday counts as a day off.
+
+    A bridge is the Monday before a Tuesday holiday and the Friday after a Thursday holiday: not an official day off,
+    so it only changes the sentences: no work jokes, a few ambiguous ones about the bridge.
+
+    Args:
+        day (date): the day.
+
+    Returns:
+        str: "holiday", "weekend" (Saturday, Sunday), "bridge" or "work".
+    """
+    if is_holiday(day):
         return "holiday"
-    return "weekend" if day.weekday() >= 5 else "work"
+    if day.weekday() >= 5:
+        return "weekend"
+    if (day.weekday() == 0 and is_holiday(day + timedelta(days=1))) \
+            or (day.weekday() == 4 and is_holiday(day - timedelta(days=1))):
+        return "bridge"
+    return "work"
 
 
 def period_bounds(time_period, date):
