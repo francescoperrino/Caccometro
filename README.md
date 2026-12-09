@@ -148,7 +148,7 @@ The same charts in an Italian chat: [leaderboard](assets/screenshots/leaderboard
 - Every 💩 sent as a message or sticker (not `/add_poop`) opens a **15 minute window**: the first location sent in it conquers the tile it falls in. One conquest per 💩. A location without an open window conquers nothing.
 - 🚩 new tile, ⚔️ tile stolen from another person, 🏠 own tile defended. A tile belongs to whoever conquered it last.
 - 👑 The **king of the hill** holds the most tiles; on a tie the current king keeps the crown.
-- Every chat has its own map, never reset; removing a 💩 with `/remove_poop` does not remove a conquest.
+- Every chat has its own map, never reset; `/remove_poop` removes a 💩 without a conquest first; only when every 💩 of that day has one, the latest goes with its conquest, and the reply says so.
 - Every conquest comes with a **map** of the tiles around it; `/conquests` sends the tiles of the group around its latest conquest, then Lombardy, Italy and the whole world. On these last three a large hexagon stands for the tiles inside it and takes the colour of whoever holds most of them (on a tie, whoever conquered last). If the map cannot be drawn, the reply comes as text.
 
 </details>
@@ -158,7 +158,7 @@ The same charts in an Italian chat: [leaderboard](assets/screenshots/leaderboard
 
 The counts are tied to the **Telegram user ID**, not to the username: whoever changes username keeps their data, and people without a username are counted under their name.
 
-- The databases of the first versions (counts by username) are **migrated automatically** on the first start. A copy is made first; the old data stays in an archive table until it is linked.
+- The databases of the first versions (counts by username) are **migrated automatically** on the first start. A copy is made first; the old data stays in an archive table until it is linked. Later changes of the database (for example one row per 💩 from version 2.2) are applied by themselves too, with a check that the counts and the conquests do not change.
 - The group **admins** link the old history to the people with `/link_history`:
   1. `/link_history` shows the history still to link;
   2. when everybody has written at least one message, `/link_history auto` links the identical usernames;
@@ -172,7 +172,7 @@ The counts are tied to the **Telegram user ID**, not to the username: whoever ch
 
 ## 🔒 Privacy
 
-The bot reads the group messages to find the 💩: this is why its **Group Privacy** is disabled. The text of the messages is never stored or written to the log. The bot stores, for each chat, the Telegram user ID, username and name of whoever writes, and the 💩 per day. For the conquest game it stores the time of the last 💩 (until its window is used) and, for every conquest, the time, the tile and the latitude and longitude of the location; the log never records the coordinates. For every update the log writes only the command, the kind of chat (private or group), the time taken and the outcome, without names or text. The log records the changes made by hand: for every `/add_poop` and `/remove_poop`, who sent it, the person, the day and the count before and after; for `/link_history`, the old username, the person and the days moved.
+The bot reads the group messages to find the 💩: this is why its **Group Privacy** is disabled. The text of the messages is never stored or written to the log. The bot stores, for each chat, the Telegram user ID, username and name of whoever writes, and every 💩 with the time it was sent (the 💩 added with `/add_poop` and those from before version 2.2 have only the day). For the conquest game it stores, for every conquest, the time, the tile and the latitude and longitude of the location; the log never records the coordinates. For every update the log writes only the command, the kind of chat (private or group), the time taken and the outcome, without names or text. The log records the changes made by hand: for every `/add_poop` and `/remove_poop`, who sent it, the person, the day and the count before and after; for `/link_history`, the old username, the person and the days moved.
 
 ---
 

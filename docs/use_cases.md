@@ -1990,10 +1990,11 @@ flowchart LR
     arguments -->|"10, 16.#nbsp;reply_text"| telegram
     arguments -.->|"11.#nbsp;found<br/>17.#nbsp;parsed"| cmd_counts
     chat -->|"13.#nbsp;get_chat_member"| telegram
-    cmd_counts -->|"14, 21, 23.#nbsp;reply_text"| telegram
+    cmd_counts -->|"14, 21, 24.#nbsp;reply_text"| telegram
     cmd_counts -->|"18.#nbsp;add_count"| database
-    database -.->|"19.#nbsp;(old_count, new_count)"| cmd_counts
+    database -.->|"19.#nbsp;(old_count, new_count, conquests_remo..."| cmd_counts
     cmd_counts -->|"22.#nbsp;change_count_sentence"| formatting
+    formatting -.->|"23.#nbsp;reply"| cmd_counts
     classDef step fill:#fffaf3,stroke:#eadccb,stroke-width:2px,color:#3b2a1e
     classDef person fill:#5c4f42,stroke:#5c4f42,color:#fffaf3
     class cmd_counts,chat,database,arguments,formatting step
@@ -2070,13 +2071,14 @@ sequenceDiagram
         end
         arguments-->>cmd_counts: parsed
         cmd_counts->>database: add_count(target.user_id, selected_date, delta,...)
-        database-->>cmd_counts: (old_count, new_count)
+        database-->>cmd_counts: (old_count, new_count, conquests_remo...
         cmd_counts->>chat: where(update)
         alt delta < 0 and old_count == 0
             cmd_counts->>telegram: reply_text(tr('⚠️ Il conteggio di {name} nel gio...)
         else
             cmd_counts->>formatting: change_count_sentence(target.mention, date, new_count, delta)
-            cmd_counts->>telegram: reply_text(change_count_sentence(target.mention,...)
+            formatting-->>cmd_counts: reply
+            cmd_counts->>telegram: reply_text(reply + ('\n' + tr('🚩 Con quella 💩 se...)
         end
     end
 ```
@@ -2158,10 +2160,11 @@ flowchart LR
     arguments -->|"10, 16.#nbsp;reply_text"| telegram
     arguments -.->|"11.#nbsp;found<br/>17.#nbsp;parsed"| cmd_counts
     chat -->|"13.#nbsp;get_chat_member"| telegram
-    cmd_counts -->|"14, 21, 23.#nbsp;reply_text"| telegram
+    cmd_counts -->|"14, 21, 24.#nbsp;reply_text"| telegram
     cmd_counts -->|"18.#nbsp;add_count"| database
-    database -.->|"19.#nbsp;(old_count, new_count)"| cmd_counts
+    database -.->|"19.#nbsp;(old_count, new_count, conquests_remo..."| cmd_counts
     cmd_counts -->|"22.#nbsp;change_count_sentence"| formatting
+    formatting -.->|"23.#nbsp;reply"| cmd_counts
     classDef step fill:#fffaf3,stroke:#eadccb,stroke-width:2px,color:#3b2a1e
     classDef person fill:#5c4f42,stroke:#5c4f42,color:#fffaf3
     class cmd_counts,chat,database,arguments,formatting step
@@ -2238,13 +2241,14 @@ sequenceDiagram
         end
         arguments-->>cmd_counts: parsed
         cmd_counts->>database: add_count(target.user_id, selected_date, delta,...)
-        database-->>cmd_counts: (old_count, new_count)
+        database-->>cmd_counts: (old_count, new_count, conquests_remo...
         cmd_counts->>chat: where(update)
         alt delta < 0 and old_count == 0
             cmd_counts->>telegram: reply_text(tr('⚠️ Il conteggio di {name} nel gio...)
         else
             cmd_counts->>formatting: change_count_sentence(target.mention, date, new_count, delta)
-            cmd_counts->>telegram: reply_text(change_count_sentence(target.mention,...)
+            formatting-->>cmd_counts: reply
+            cmd_counts->>telegram: reply_text(reply + ('\n' + tr('🚩 Con quella 💩 se...)
         end
     end
 ```
@@ -2646,21 +2650,21 @@ flowchart LR
     conquest("<b>conquest.py</b>")
     maps("<b>maps.py</b>")
     telegram -->|"1.#nbsp;handle_message"| messages
-    messages -->|"2.#nbsp;register_sender<br/>9, 18, 29, 31, 33.#nbsp;escape_md<br/>35.#nbsp;reply_charts"| chat
+    messages -->|"2.#nbsp;register_sender<br/>8, 17, 28, 30, 32.#nbsp;escape_md<br/>34.#nbsp;reply_charts"| chat
     chat -->|"3.#nbsp;get_language<br/>4.#nbsp;upsert_user"| database
     chat -.->|"5.#nbsp;sender"| messages
-    messages -->|"6.#nbsp;add_count<br/>8.#nbsp;open_conquest_window<br/>11.#nbsp;get_record<br/>22.#nbsp;conquer<br/>27.#nbsp;get_users"| database
-    database -.->|"7.#nbsp;(_, count)<br/>23.#nbsp;result<br/>28.#nbsp;users"| messages
-    messages -->|"10.#nbsp;poop_sentence<br/>17.#nbsp;format_streak_trophy"| formatting
-    messages -->|"12.#nbsp;new_streak_trophy"| trophies
-    trophies -->|"13.#nbsp;parse_counts<br/>15.#nbsp;consecutive_runs"| analysis
-    analysis -.->|"14.#nbsp;counts"| trophies
-    trophies -.->|"16.#nbsp;streak"| messages
-    messages -->|"19, 20.#nbsp;reply_text"| telegram
-    messages -->|"21.#nbsp;cell_of<br/>24, 25.#nbsp;holdings<br/>30, 32.#nbsp;mention_of"| conquest
-    conquest -.->|"26.#nbsp;(counts, king)"| messages
-    messages -->|"34.#nbsp;render"| maps
-    chat -->|"36, 39, 40.#nbsp;reply_text<br/>37, 38.#nbsp;reply_photo<br/>41.#nbsp;reply_media_group"| telegram
+    messages -->|"6.#nbsp;add_count<br/>10.#nbsp;get_record<br/>21.#nbsp;conquer<br/>26.#nbsp;get_users"| database
+    database -.->|"7.#nbsp;(_, count, _)<br/>22.#nbsp;result<br/>27.#nbsp;users"| messages
+    messages -->|"9.#nbsp;poop_sentence<br/>16.#nbsp;format_streak_trophy"| formatting
+    messages -->|"11.#nbsp;new_streak_trophy"| trophies
+    trophies -->|"12.#nbsp;parse_counts<br/>14.#nbsp;consecutive_runs"| analysis
+    analysis -.->|"13.#nbsp;counts"| trophies
+    trophies -.->|"15.#nbsp;streak"| messages
+    messages -->|"18, 19.#nbsp;reply_text"| telegram
+    messages -->|"20.#nbsp;cell_of<br/>23, 24.#nbsp;holdings<br/>29, 31.#nbsp;mention_of"| conquest
+    conquest -.->|"25.#nbsp;(counts, king)"| messages
+    messages -->|"33.#nbsp;render"| maps
+    chat -->|"35, 38, 39.#nbsp;reply_text<br/>36, 37.#nbsp;reply_photo<br/>40.#nbsp;reply_media_group"| telegram
     classDef step fill:#fffaf3,stroke:#eadccb,stroke-width:2px,color:#3b2a1e
     classDef person fill:#5c4f42,stroke:#5c4f42,color:#fffaf3
     class messages,chat,database,formatting,trophies,analysis,conquest,maps step
@@ -2720,8 +2724,7 @@ sequenceDiagram
             opt not (config.BOT_USERNAME and config.B...
                 alt '💩' in text or '🚽' in text
                     messages->>database: add_count(sender.user_id, today.strftime(STORIN...)
-                    database-->>messages: (_, count)
-                    messages->>database: open_conquest_window(sender.user_id, int(time.time() if se...)
+                    database-->>messages: (_, count, _)
                     messages->>chat: escape_md(sender.mention)
                     messages->>formatting: poop_sentence(escape_md(sender.mention), sent.hour,...)
                     opt count == 1
@@ -2804,7 +2807,6 @@ sequenceDiagram
   - `chat.register_user`
     - `database.upsert_user`
 - `database.add_count`
-- `database.open_conquest_window`
 - `formatting.poop_sentence`
 - `chat.escape_md`
 - `trophies.new_streak_trophy`

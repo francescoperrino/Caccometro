@@ -149,19 +149,19 @@ def test_rank_chart_tolerates_a_user_without_daily_counts(chat_id, isolated_fold
 # ---------------------------------------------------------------- add_count
 
 def test_add_count_increments_and_returns_old_and_new(chat_id):
-    assert database.add_count(1, "2024-03-10", 1, chat_id) == (0, 1)
-    assert database.add_count(1, "2024-03-10", 1, chat_id) == (1, 2)
+    assert database.add_count(1, "2024-03-10", 1, chat_id) == (0, 1, 0)
+    assert database.add_count(1, "2024-03-10", 1, chat_id) == (1, 2, 0)
     assert database.get_count(1, "2024-03-10", chat_id) == 2
 
 
 def test_add_count_decrements_and_removes_the_row_at_zero(chat_id):
     database.add_count(1, "2024-03-10", 1, chat_id)
-    assert database.add_count(1, "2024-03-10", -1, chat_id) == (1, 0)
+    assert database.add_count(1, "2024-03-10", -1, chat_id) == (1, 0, 0)
     assert database.get_record(1, chat_id) == []
 
 
 def test_add_count_never_goes_below_zero_and_creates_no_row(chat_id):
-    assert database.add_count(1, "2024-03-10", -1, chat_id) == (0, 0)
+    assert database.add_count(1, "2024-03-10", -1, chat_id) == (0, 0, 0)
     assert database.get_record(1, chat_id) == []
 
 

@@ -77,7 +77,7 @@ python tools/deploy.py caccometro/*.py --yes     # real deploy
 python tools/deploy.py --rollback backups/<stamp> --yes
 ```
 
-With `--yes` it saves the old files and the databases in `backups/<stamp>/`, uploads the new files (fonts, emoji, brand images and recap backgrounds first, the WSGI file given with `--wsgi` last), reloads the web app, checks that the home page shows the new version and writes a line in `backups/deploys.log`. The rollback restores the saved `.py` files; it does not delete the files the deploy created.
+With `--yes` it saves the old files and the databases in `backups/<stamp>/`, uploads the new files (fonts, emoji, brand images and recap backgrounds first, the WSGI file given with `--wsgi` last), reloads the web app, checks that the home page shows the new version and writes a line in `backups/deploys.log`. The rollback restores the saved `.py` files; it does not delete the files the deploy created. After a deploy that changes the database schema (such as schema 5 in 2.2, one row per 💩) the old code cannot read the new databases: a rollback also needs the `db/*.db` of `backups/<stamp>/db/` uploaded again, as in [Restoring a database](#restoring-a-database), and the 💩 counted after the deploy are lost.
 
 ## Nightly backup and log summary
 

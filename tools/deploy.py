@@ -10,6 +10,7 @@ Usage (from the repository root, with the virtual environment active):
 Allowed: top-level .py, caccometro/*.py, scripts/*.py, any file in assets/fonts/, assets/emoji/, assets/brand/, assets/recap/generated/, assets/recap/code/ and assets/webapp/
 (uploaded first: charts.py loads them at import; the Mini App page), and the WSGI file (--wsgi, uploaded to WSGI below).
 A rollback restores the .py files of the backup; it does not delete files the deploy created.
+After a deploy that changes the database schema, the databases of the backup must be uploaded again by hand.
 
 Settings: HOSTING_USERNAME in the .env of the repository; the API token in the environment variable
 HOSTING_API_TOKEN (never in .env, never printed).

@@ -59,7 +59,7 @@ async def _change_count_command(update: Update, context: ContextTypes.DEFAULT_TY
         return
     date, selected_date = parsed
 
-    old_count, new_count = add_count(target.user_id, selected_date, delta, update.message.chat_id)
+    old_count, new_count, conquests_removed = add_count(target.user_id, selected_date, delta, update.message.chat_id)
     logger.info(f"Count changed by {sender.mention} in {where(update)}: /{command} {target.mention} "
                 f"{selected_date} {old_count} -> {new_count}")
     if delta < 0 and old_count == 0:
@@ -67,7 +67,8 @@ async def _change_count_command(update: Update, context: ContextTypes.DEFAULT_TY
             tr("⚠️ Il conteggio di {name} nel giorno {date} non può essere aggiornato poiché era già 0 💩.")
             .format(name=target.mention, date=date))
     else:
-        await update.message.reply_text(change_count_sentence(target.mention, date, new_count, delta))
+        reply = change_count_sentence(target.mention, date, new_count, delta)
+        await update.message.reply_text(reply + ("\n" + tr("🚩 Con quella 💩 se ne va anche la sua conquista.") if conquests_removed else ""))
 
 
 async def add_poop_command(update: Update, context: ContextTypes.DEFAULT_TYPE):

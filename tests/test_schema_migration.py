@@ -2,10 +2,12 @@
 import os
 import sqlite3
 
+from datetime import datetime
+
 import pytest
 
 import conftest
-from caccometro import database
+from caccometro import config, database
 
 LEGACY_CHAT = -2002
 LEGACY_ROWS = [
@@ -153,11 +155,73 @@ def test_failed_migration_rolls_back_completely(tmp_path):
     assert "users" not in tables and "user_count_legacy" not in tables
 
 
-def test_new_schema_enforces_one_row_per_user_and_day(tmp_path):
-    database.init_database(-3003)
-    path = db_file(tmp_path, -3003)
+def make_version_4_db(tmp_path, chat_id, counts, conquests, windows=()):
+    """Create a database exactly as schema 4 left it.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder.
+        chat_id (int): the Telegram chat.
+        counts (list): [(user_id, 'YYYY-MM-DD', count)].
+        conquests (list): [(user_id, ts, cell)] in the order they were made.
+        windows (list): [(user_id, ts)] of the open conquest windows.
+
+    Returns:
+        str: the path.
+    """
+    path = db_file(tmp_path, chat_id)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     conn = sqlite3.connect(path)
-    conn.execute("INSERT INTO user_count VALUES (1, '2024-03-10', 1)")
-    with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("INSERT INTO user_count VALUES (1, '2024-03-10', 2)")
+    conn.executescript("""CREATE TABLE users (user_id INTEGER PRIMARY KEY, username TEXT, display_name TEXT NOT NULL);
+                          CREATE TABLE user_count (user_id INTEGER NOT NULL, date TEXT NOT NULL,
+                                                   count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, date)) WITHOUT ROWID;
+                          CREATE INDEX idx_user_count_date ON user_count (date);
+                          CREATE TABLE conquests (user_id INTEGER NOT NULL, ts INTEGER NOT NULL, cell TEXT NOT NULL,
+                                                  lat REAL NOT NULL, lon REAL NOT NULL);
+                          CREATE TABLE last_poop (user_id INTEGER PRIMARY KEY, ts INTEGER NOT NULL);
+                          PRAGMA user_version = 4;""")
+    conn.executemany("INSERT INTO user_count VALUES (?, ?, ?)", counts)
+    conn.executemany("INSERT INTO conquests VALUES (?, ?, ?, 45.0, 9.0)", conquests)
+    conn.executemany("INSERT INTO last_poop VALUES (?, ?)", windows)
+    conn.commit()
     conn.close()
+    return path
+
+
+def rome_ts(*args):
+    """Unix seconds of an Italian time.
+
+    Args:
+        *args: year, month, day, hour, minute.
+
+    Returns:
+        int: Unix seconds.
+    """
+    return int(config.ROME_TZ.localize(datetime(*args)).timestamp())
+
+
+def test_schema_5_makes_one_row_per_poop_with_its_conquest_and_window(tmp_path):
+    counts = [(1, "2026-11-18", 2), (1, "2026-11-19", 1), (2, "2026-11-19", 3), (2, "2026-11-20", 0)]
+    conquered = [(1, rome_ts(2026, 11, 19, 0, 5), "a"),   # just after midnight: the 💩 of the day before is left
+                 (1, rome_ts(2026, 11, 19, 0, 10), "b"),
+                 (2, rome_ts(2026, 11, 19, 8, 0), "a")]
+    window = rome_ts(2026, 11, 19, 21, 0)
+    path = make_version_4_db(tmp_path, -3003, counts, conquered, [(2, window)])
+    assert database.get_count(2, "2026-11-19", -3003) == 3
+    assert query(path, "PRAGMA user_version") == [(5,)]
+    assert query(path, "SELECT user_id, date, count FROM user_count ORDER BY user_id, date") == [c for c in counts if c[2]]
+    assert database.get_timed_conquests(-3003) == conquered
+    assert query(path, "SELECT user_id, date FROM poops WHERE cell IS NOT NULL ORDER BY loc_ts") == [
+        (1, "2026-11-19"), (1, "2026-11-18"), (2, "2026-11-19")]
+    assert query(path, "SELECT user_id, ts FROM poops WHERE ts IS NOT NULL") == [(2, window)]
+    tables = {row[0] for row in query(path, "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert {"poops", "user_count_v4", "conquests_v4", "last_poop_v4"} <= tables
+    assert database.conquer(-3003, 2, window + 60, 45.0, 9.0, "c", 900) is not None   # the window is still open
+
+
+def test_schema_5_is_aborted_when_a_conquest_has_no_poop(tmp_path):
+    path = make_version_4_db(tmp_path, -3004, [(1, "2026-11-19", 1)], [(2, rome_ts(2026, 11, 19, 8, 0), "a")])
+    with pytest.raises(RuntimeError, match="no 💩 for the conquest"):
+        database.init_database(-3004)
+    assert query(path, "PRAGMA user_version") == [(4,)]
+    assert columns(path, "user_count") == ["user_id", "date", "count"]
+    assert "poops" not in {row[0] for row in query(path, "SELECT name FROM sqlite_master")}

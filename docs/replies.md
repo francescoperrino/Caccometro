@@ -174,6 +174,7 @@ Every sentence the bot can send, in English and Italian, from `caccometro/i18n.p
 | Erased: {name} drops to {count} 💩 on {date}. Nobody saw anything. | Cancellata: {name} il {date} scende a {count} 💩. Nessuno ha visto niente. |
 | {name} now has {count} 💩 on {date}. The past has been flushed. | {name} il {date} ora ha {count} 💩. Tirato lo sciacquone sul passato. |
 | Removed: {name} is left with {count} 💩 on {date}. | Tolta: {name} il {date} resta con {count} 💩. |
+| 🚩 Its conquest goes away with that 💩. | 🚩 Con quella 💩 se ne va anche la sua conquista. |
 
 ## `/language` (`/lingua`)
 
