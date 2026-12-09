@@ -216,6 +216,10 @@ Every sentence the bot can send, in English and Italian, from `caccometro/i18n.p
 | {name} celebrates with a 💩: nobody works today. | {name} festeggia con una 💩: oggi non lavora nessuno. |
 | Holiday, and the bathroom does its part too: well done {name}. | Giorno di festa, e anche il bagno fa la sua parte: bravo {name}. |
 | A holiday for everyone, except for {name}'s bowels. | Festivo per tutti, tranne che per l'intestino di {name}. |
+| Bridge day or not, {name} does 💩 anyway. | Ponte o non ponte, {name} fa 💩 lo stesso. |
+| Is {name} at the office or on a bridge day? The 💩 does not say. | {name} è in ufficio o in ponte? La 💩 non lo dice. |
+| Some people work today and some take the bridge: {name} does 💩 meanwhile. | Oggi c'è chi lavora e chi fa ponte: {name} intanto fa 💩. |
+| A day in between: is {name} on a bridge day or at work? The throne does not judge. | Giorno a metà: {name} è in ponte o al lavoro? Il trono non giudica. |
 | {name} does 💩 instead of working: the perfect excuse. | {name} fa 💩 invece di lavorare: la scusa perfetta. |
 | Strategic bathroom break for {name}, phone included. | Pausa strategica in bagno per {name}, telefono incluso. |
 | Productive morning for {name}: at least something got delivered. | Mattinata produttiva per {name}: almeno qualcosa è uscito. |

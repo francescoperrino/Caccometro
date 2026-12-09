@@ -28,6 +28,20 @@ def test_easter_and_the_kind_of_day():
                      date(2026, 8, 15): "holiday"}
 
 
+def test_bridge_days():
+    kinds = {d: config.day_kind(d) for d in (date(2026, 12, 7), date(2026, 12, 8), date(2026, 1, 2), date(2026, 12, 25),
+                                             date(2026, 12, 24), date(2027, 3, 26), date(2026, 5, 1), date(2026, 4, 24))}
+    assert kinds == {date(2026, 12, 7): "bridge", date(2026, 12, 8): "holiday", date(2026, 1, 2): "bridge",
+                     date(2026, 12, 25): "holiday", date(2026, 12, 24): "work", date(2027, 3, 26): "work",
+                     date(2026, 5, 1): "holiday", date(2026, 4, 24): "work"}
+
+
+def test_a_bridge_has_its_own_ambiguous_sentences_and_neither_work_jokes_nor_day_off_ones():
+    for hour in (10, 13, 16):
+        pool = set(_poop_pool(hour, 2, "bridge"))
+        assert pool == set(SENTENCES[formatting._slot(hour)] + SENTENCES[("bridge", None)] + SENTENCES["any"])
+
+
 def test_work_jokes_only_on_working_days():
     work = {s for k, pool in SENTENCES.items() if k[0] == "work" for s in pool}
     assert work and work <= set(_poop_pool(10, 2)) | set(_poop_pool(13, 2)) | set(_poop_pool(16, 2))

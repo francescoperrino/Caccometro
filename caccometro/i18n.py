@@ -109,6 +109,14 @@ EN = {
         "Holiday, and the bathroom does its part too: well done {name}.",
     "Festivo per tutti, tranne che per l'intestino di {name}.":
         "A holiday for everyone, except for {name}'s bowels.",
+    "Ponte o non ponte, {name} fa 💩 lo stesso.":
+        "Bridge day or not, {name} does 💩 anyway.",
+    "{name} è in ufficio o in ponte? La 💩 non lo dice.":
+        "Is {name} at the office or on a bridge day? The 💩 does not say.",
+    "Oggi c'è chi lavora e chi fa ponte: {name} intanto fa 💩.":
+        "Some people work today and some take the bridge: {name} does 💩 meanwhile.",
+    "Giorno a metà: {name} è in ponte o al lavoro? Il trono non giudica.":
+        "A day in between: is {name} on a bridge day or at work? The throne does not judge.",
     "{name} fa 💩 invece di lavorare: la scusa perfetta.":
         "{name} does 💩 instead of working: the perfect excuse.",
     "Pausa strategica in bagno per {name}, telefono incluso.":
