@@ -73,6 +73,7 @@ Charts of /leaderboard_* and /stats_*: one shared style, PNG bytes in memory.
 | `generate_rank_chart(rank, daily_counts, time_period, date, forecast)` | Ranking chart: a table of the counts, the medals and the cumulative counts of every user below it. | `cmd_leaderboards` |
 | `generate_statistics_chart(statistics, daily_counts, time_period, date)` | Statistics chart: a normal curve per user and a box plot of the daily counts below it. | `cmd_leaderboards` |
 | `generate_recap_image(recap, name)` | The picture of the recap to share: 1080x1350 (4:5, what Telegram shows whole). | `miniapp` |
+| `generate_group_recap_image(recap, names)` | The picture of the year of a group to send in the chat: 1080x1350 (4:5), the look of the personal recap. | none in the package |
 
 ## chat.py
 

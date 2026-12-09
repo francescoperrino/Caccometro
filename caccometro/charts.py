@@ -1,6 +1,7 @@
 """Charts of /leaderboard_* and /stats_*: one shared style, PNG bytes in memory."""
 import io
 import calendar
+from contextlib import contextmanager
 from collections import defaultdict
 from datetime import datetime, timedelta
 from math import ceil, floor, log10
@@ -521,7 +522,7 @@ def generate_statistics_chart(statistics, daily_counts, time_period, date):
 
 
 ASSETS = Path(__file__).resolve().parent.parent / 'assets'
-ICONS = {name: plt.imread(EMOJI_DIR / f'{name}.png') for name in ('poop', 'trophy', 'fire')}
+ICONS = {name: plt.imread(EMOJI_DIR / f'{name}.png') for name in ('poop', 'trophy', 'fire', 'crown', 'flag', 'mountain', 'calendar')}
 MASCOT = ASSETS / 'brand' / 'mascot.png'
 RECAP_STYLE = 'generated'  # backgrounds of the recap: 'generated' (made with an image generator) or 'code' (drawn shapes)
 
@@ -611,6 +612,93 @@ def _fade(ax, x, y, w, h, colours, clip, zorder=1):
     ax.imshow(ramp, extent=(x, x + w, y + h, y), aspect='auto', zorder=zorder, interpolation='bilinear').set_clip_path(clip)
 
 
+@contextmanager
+def _recap_page(top_colour, bottom_colour, background, label, top_shade=(0.4, 1.5)):
+    """The page of a recap picture: the gradient and the drawn background, shaded so the white texts stay readable, and the header.
+
+    Args:
+        top_colour: the top colour of the gradient behind the background picture.
+        bottom_colour: the bottom colour.
+        background (str): the name of the background file, 'year.jpg' or '03.jpg'.
+        label (str): the text at the right of the header.
+        top_shade (tuple): (opacity, extra height in inches) of the dark band at the top of a generated background.
+
+    Yields:
+        (fig, ax, text): the figure, the axes (6 x 7.5 inches, y down) and `text(x, y, value, size, ...)` to write on it.
+    """
+    r = RECAP
+    width, height = 6, 7.5
+    m, pad = r['margin'] * r['unit'], r['padding'] * r['unit']
+    inner, ix = width - 2 * m - 2 * pad, m + pad
+    outline = [patheffects.withStroke(linewidth=1.2, foreground=(0, 0, 0, .35))]
+    with plt.rc_context(STYLE):
+        fig = plt.figure(figsize=(width, height), facecolor=r['background'])
+        ax = fig.add_axes((0, 0, 1, 1))
+        ax.axis('off')
+        ax.set_xlim(0, width)
+        ax.set_ylim(height, 0)
+
+        def text(x, y, value, size, colour=r['card'], weight='normal', alpha=1, ha='left', stroke=False, **more):
+            """Write a line of text on the picture, centred vertically on `y`.
+
+            Args:
+                x (float): where the text starts (or ends, or is centred, by `ha`).
+                y (float): the vertical centre.
+                value (str): the text.
+                size (float): the font size in points.
+                colour: the colour of the text.
+                weight: the font weight.
+                alpha (float): the opacity.
+                ha (str): the horizontal alignment.
+                stroke (bool): True to draw a thin dark outline.
+                **more: other options of ax.text.
+            """
+            ax.text(x, y, value, fontsize=size, color=colour, fontweight=weight, alpha=alpha, ha=ha, va='center', zorder=5,
+                    path_effects=outline if stroke else None, **more)
+
+        # the panel: the gradient, its picture, darker at the top and bottom so the white texts stay readable
+        panel = _rounded(ax, 0, 0, width, height, 0, facecolor='none', edgecolor='none')  # full bleed: no frame around the picture (#214)
+        _fade(ax, 0, 0, width, height, [top_colour, bottom_colour], panel)
+        _picture(ax, plt.imread(ASSETS / 'recap' / RECAP_STYLE / background), 0, 0, width, height, clip=panel)
+        if RECAP_STYLE == 'generated':  # the drawn backgrounds are calm enough without
+            shade, extra = top_shade
+            _fade(ax, 0, 0, width, m + extra, [(0, 0, 0, shade), (0, 0, 0, 0)], panel, zorder=3)
+            _fade(ax, 0, height - m - 2.3, width, m + 2.3, [(0, 0, 0, 0), (0, 0, 0, .42)], panel, zorder=3)
+        # the header: the bot on the left, the label on the right
+        y = m + 0.55
+        _emoji(ax, ICONS['poop'], (ix + 0.17, y), 56 / (128 * PX / 72), coords='data')
+        text(ix + 0.5, y, 'Caccometro', r['brand_size'], weight=800, stroke=True)
+        text(ix + inner, y, label, r['month_size'], weight='bold', alpha=.9, ha='right', stroke=True)
+        yield fig, ax, text
+
+
+def _recap_tile(ax, text, x, y, w, h, colour, icon, top, bottom, top_size, bottom_size, alpha, text_x=0.85):
+    """A rounded tile of a recap picture: an icon on a round plate, a line of text above a smaller one.
+
+    Args:
+        ax (matplotlib.axes.Axes): the axes.
+        text (callable): the `text` of _recap_page.
+        x (float): left edge.
+        y (float): top edge.
+        w (float): width.
+        h (float): height.
+        colour: the colour of the tile, opaque.
+        icon (numpy.ndarray): the picture of the emoji.
+        top (str): the first line.
+        bottom (str): the second line.
+        top_size (float): font size of the first line.
+        bottom_size (float): font size of the second line.
+        alpha (float): the opacity of the tile.
+        text_x (float): where the texts start, from the left edge.
+    """
+    _rounded(ax, x, y, w, h, min(RECAP['panel_radius'] * RECAP['unit'] * 0.45, h / 2), facecolor=mcolors.to_rgba(colour, alpha),
+             edgecolor=(1, 1, 1, .3), linewidth=0.8, zorder=4)
+    ax.add_patch(plt.Circle((x + 0.4, y + h / 2), h * 0.38, facecolor=(1, 1, 1, .2), edgecolor='none', zorder=4))
+    _emoji(ax, icon, (x + 0.4, y + h / 2), h * PX * 0.5 / (128 * PX / 72), coords='data')
+    text(x + text_x, y + h * 0.35, top, top_size, weight=800)
+    text(x + text_x, y + h * 0.73, bottom, bottom_size, alpha=.8)
+
+
 def generate_recap_image(recap, name):
     """The picture of the recap to share: 1080x1350 (4:5, what Telegram shows whole).
 
@@ -649,46 +737,8 @@ def generate_recap_image(recap, name):
     facts = [(ICONS['trophy'], str(recap.best_count),
               tr("il {day} {month}").format(day=recap.best_day.day, month=month_name(recap.best_day.month))),
              (ICONS['fire'], str(recap.streak_days), tr("giorno di fila") if recap.streak_days == 1 else tr("giorni di fila"))]
-    outline = [patheffects.withStroke(linewidth=1.2, foreground=(0, 0, 0, .35))]
-    with plt.rc_context(STYLE):
-        fig = plt.figure(figsize=(width, height), facecolor=r['background'])
-        ax = fig.add_axes((0, 0, 1, 1))
-        ax.axis('off')
-        ax.set_xlim(0, width)
-        ax.set_ylim(height, 0)
-
-        def text(x, y, value, size, colour=r['card'], weight='normal', alpha=1, ha='left', stroke=False, **more):
-            """Write a line of text on the picture, centred vertically on `y`.
-
-            Args:
-                x (float): where the text starts (or ends, or is centred, by `ha`).
-                y (float): the vertical centre.
-                value (str): the text.
-                size (float): the font size in points.
-                colour: the colour of the text.
-                weight: the font weight.
-                alpha (float): the opacity.
-                ha (str): the horizontal alignment.
-                stroke (bool): True to draw a thin dark outline.
-                **more: other options of ax.text.
-            """
-            ax.text(x, y, value, fontsize=size, color=colour, fontweight=weight, alpha=alpha, ha=ha, va='center', zorder=5,
-                    path_effects=outline if stroke else None, **more)
-
-        # the panel: the gradient of the month, its picture, darker at the top and bottom so the white texts stay readable
-        panel = _rounded(ax, 0, 0, width, height, 0, facecolor='none', edgecolor='none')  # full bleed: no frame around the picture (#214)
-        _fade(ax, 0, 0, width, height, [top_colour, bottom_colour], panel)
-        background = ASSETS / 'recap' / RECAP_STYLE / ('year.jpg' if year_recap else f'{recap.month:02d}.jpg')
-        _picture(ax, plt.imread(background), 0, 0, width, height, clip=panel)
-        if RECAP_STYLE == 'generated':  # the drawn backgrounds are calm enough without
-            _fade(ax, 0, 0, width, m + 1.5, [(0, 0, 0, .4), (0, 0, 0, 0)], panel, zorder=3)
-            _fade(ax, 0, height - m - 2.3, width, m + 2.3, [(0, 0, 0, 0), (0, 0, 0, .42)], panel, zorder=3)
-        # the header: the bot on the left, the period on the right
-        y = m + 0.55
-        _emoji(ax, ICONS['poop'], (ix + 0.17, y), 56 / (128 * PX / 72), coords='data')
-        text(ix + 0.5, y, 'Caccometro', r['brand_size'], weight=800, stroke=True)
-        text(ix + inner, y, tr("RIEPILOGO {period}").format(period=period.upper()), r['month_size'], weight='bold', alpha=.9,
-             ha='right', stroke=True)
+    period_label = tr("RIEPILOGO {period}").format(period=period.upper())
+    with _recap_page(top_colour, bottom_colour, 'year.jpg' if year_recap else f'{recap.month:02d}.jpg', period_label) as (fig, ax, text):
         # the mascot on a light plate with a soft shadow, and the total on a pill across its bottom edge
         side, avatar_top = r['avatar'], m + 0.9
         corner = side * 0.2
@@ -714,14 +764,122 @@ def generate_recap_image(recap, name):
         tile_h = r['fact']
         tile_y = m + ph - 0.35 - (2 * tile_h + gap) + (tile_h + gap) / 2
         for i, (icon, value, label) in enumerate(facts):
-            x = ix + i * (half + gap)
-            _rounded(ax, x, tile_y, half, tile_h, min(radius * 0.45, tile_h / 2), facecolor=mcolors.to_rgba(bottom_colour, r['tile_alpha']),
-                     edgecolor=(1, 1, 1, .3), linewidth=0.8, zorder=4)
-            ax.add_patch(plt.Circle((x + 0.4, tile_y + tile_h / 2), tile_h * 0.38, facecolor=(1, 1, 1, .2), edgecolor='none', zorder=4))
-            _emoji(ax, icon, (x + 0.4, tile_y + tile_h / 2), tile_h * PX * 0.5 / (128 * PX / 72), coords='data')
-            text(x + 0.85, tile_y + tile_h * 0.35, value, r['value_size'], weight=800)
-            text(x + 0.85, tile_y + tile_h * 0.73, label, r['label_size'], alpha=.8)
+            _recap_tile(ax, text, ix + i * (half + gap), tile_y, half, tile_h, bottom_colour, icon, value, label, r['value_size'],
+                        r['label_size'], r['tile_alpha'])
         text(ix + inner, m + ph - 0.2, f'Caccometro v{__version__}', r['version_size'], alpha=.75, ha='right', stroke=True)
+        buffer = io.BytesIO()
+        fig.savefig(buffer, format='png', dpi=PX, facecolor=r['background'])
+        plt.close(fig)
+        return buffer.getvalue()
+
+
+GROUP_STEPS = ['#f2c94c', '#cfd6df', '#d9925b']   # gold, silver and bronze steps of the podium
+GROUP_TILES = 6                                    # how many tiles of records fit under the podium
+
+
+def _holders(user_ids, names, size=14):
+    """The names of the people who share a title, short enough for a tile of the group picture.
+
+    Args:
+        user_ids (list): the user IDs.
+        names (dict): {user ID: name}.
+        size (int): the longest name written, in characters; two names get half of it each.
+
+    Returns:
+        str: one name, 'A and B' for two, 'N people' for more.
+    """
+    if len(user_ids) > 2:
+        return tr("{n} persone").format(n=len(user_ids))
+    limit = size if len(user_ids) == 1 else size // 2
+    short = [names[u] if len(names[u]) <= limit else names[u][:limit - 1] + '…' for u in user_ids]
+    return short[0] if len(short) == 1 else tr("{a} e {b}").format(a=short[0], b=short[1])
+
+
+def _group_tiles(recap, names):
+    """The tiles under the podium of the group picture, in the order of importance, without the ones with no data.
+
+    Args:
+        recap (trophies.GroupRecap): the year of the group.
+        names (dict): {user ID: name}.
+
+    Returns:
+        list: [(icon, first line, second line)], at most GROUP_TILES.
+    """
+    tiles = []
+    if recap.months_won:
+        months, ids = recap.months_won
+        tiles.append((ICONS['crown'], _holders(ids, names), tr("{n} mesi vinti").format(n=months) if months != 1 else tr("1 mese vinto")))
+    days, runs = recap.streak
+    tiles.append((ICONS['fire'], _holders([u for u, _ in runs], names), tr("{n} giorni di fila").format(n=days)))
+    count, holders = recap.day_record
+    day = holders[0][1]
+    when = tr("il {day} {month}").format(day=day.day, month=month_name(day.month)[:3]) if len(holders) == 1 else tr("in un giorno")
+    tiles.append((ICONS['poop'], _holders([u for u, _ in holders], names), tr("record: {n} {when}").format(n=count, when=when)))
+    best_day, best_total = recap.best_day
+    tiles.append((ICONS['trophy'], str(best_total), tr("giorno top: {day} {month}").format(day=best_day.day, month=month_name(best_day.month)[:3])))
+    if recap.conqueror:
+        tiles.append((ICONS['flag'], _holders(recap.conqueror[1], names), tr("conquistatore ({n})").format(n=recap.conqueror[0])))
+    if recap.king:
+        tiles.append((ICONS['mountain'], _holders(recap.king[1], names), tr("re della stagione ({n})").format(n=recap.king[0])))
+    month, total = recap.best_month
+    tiles.append((ICONS['calendar'], month_name(month).capitalize(), tr("mese top: {n}").format(n=total)))
+    return tiles[:GROUP_TILES]
+
+
+def generate_group_recap_image(recap, names):
+    """The picture of the year of a group to send in the chat: 1080x1350 (4:5), the look of the personal recap.
+
+    The title, the total of the group with the change from the year before, the podium, then the records of the year in tiles.
+
+    Args:
+        recap (trophies.GroupRecap): the year of the group.
+        names (dict): {user ID: name} of the people who appear in it.
+
+    Returns:
+        bytes: the PNG image.
+    """
+    r = RECAP
+    width, height = 6, 7.5
+    m, pad, gap = r['margin'] * r['unit'], r['padding'] * r['unit'], r['gap']
+    inner, ix, cx = width - 2 * m - 2 * pad, m + pad, width / 2
+    top_colour, bottom_colour = RECAP_THEMES[None]
+    per_day = _decimal(recap.per_day)[:-1].removesuffix(',0').removesuffix('.0')
+    with _recap_page(top_colour, bottom_colour, 'year.jpg', tr("RIEPILOGO {period}").format(period=recap.year),
+                     top_shade=(0.55, 3.2)) as (fig, ax, text):
+        text(cx, m + 1.15, tr("Il vostro {year}").format(year=recap.year), 26, weight=800, ha='center', stroke=True)
+        pill_h, pill_y = 0.62, m + 1.5
+        for dy, colour in ((0.05, (0, 0, 0, .2)), (0, r['card'])):
+            _rounded(ax, cx - 1.05, pill_y + dy, 2.1, pill_h, pill_h / 2, facecolor=colour, edgecolor='none', zorder=4)
+        _emoji(ax, ICONS['poop'], (cx - 0.62, pill_y + pill_h / 2), pill_h * PX * 0.62 / (128 * PX / 72), coords='data')
+        text(cx + 0.22, pill_y + pill_h / 2, str(recap.total), 32, colour=r['text'], weight=800, ha='center')
+        _rounded(ax, cx - 1.35, pill_y + pill_h + 0.1, 2.7, 0.32, 0.16, facecolor=(0, 0, 0, .4), edgecolor='none', zorder=4)  # keeps it readable on the glow
+        text(cx, pill_y + pill_h + 0.26, tr("{people} persone · {per_day} al giorno").format(people=recap.people, per_day=per_day), 13,
+             weight='bold', ha='center', stroke=True)
+        if recap.previous_total is not None:
+            delta = recap.total - recap.previous_total
+            badge = (f'▲ +{delta}' if delta > 0 else f'▼ −{-delta}' if delta < 0 else '= 0') + ' ' + tr("sul {year}").format(year=recap.year - 1)
+            text(cx, pill_y + pill_h + 0.62, badge, r['badge_size'], colour='white', weight='bold', ha='center',
+                 bbox=dict(boxstyle='round,pad=0.45,rounding_size=0.95', edgecolor='none',
+                           facecolor=r['up'] if delta > 0 else r['down'] if delta < 0 else r['even']))
+        # the podium: second, first and third place side by side, the steps as high as their places
+        base, step_w, step_gap = 4.8, 1.4, 0.08
+        by_place = {place: (ids, total) for place, ids, total in recap.podium}
+        for place, slot, step_h in ((2, -1, 0.58), (1, 0, 0.85), (3, 1, 0.4)):
+            if place not in by_place:
+                continue
+            ids, total = by_place[place]
+            x, top = cx + slot * (step_w + step_gap) - step_w / 2, base - step_h
+            _rounded(ax, x, top, step_w, step_h, 0.1, facecolor=GROUP_STEPS[place - 1], edgecolor='none', zorder=4)
+            text(x + step_w / 2, top + step_h / 2, str(place), 24, colour=r['text'], weight=800, ha='center')
+            text(x + step_w / 2, top - 0.5, _holders(ids, names, 10), 16 if place == 1 else 14, weight=800, ha='center', stroke=True)
+            text(x + step_w / 2, top - 0.2, str(total), 14, weight='bold', ha='center', stroke=True)
+        # the records of the year, two to a row; a last one alone takes the whole row
+        tiles, tile_h, tile_gap, half = _group_tiles(recap, names), 0.58, 0.1, (inner - gap) / 2
+        for i, (icon, first, second) in enumerate(tiles):
+            alone = i == len(tiles) - 1 and len(tiles) % 2 == 1
+            x, y = ix + (0 if alone else (i % 2) * (half + gap)), base + 0.2 + (i // 2) * (tile_h + tile_gap)
+            _recap_tile(ax, text, x, y, inner if alone else half, tile_h, bottom_colour, icon, first, second, 15, 11, .72, text_x=0.72)
+        text(ix + inner, height - m - 0.2, f'Caccometro v{__version__}', r['version_size'], alpha=.75, ha='right', stroke=True)
         buffer = io.BytesIO()
         fig.savefig(buffer, format='png', dpi=PX, facecolor=r['background'])
         plt.close(fig)

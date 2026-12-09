@@ -230,3 +230,38 @@ def test_on_the_first_of_january_the_announcement_opens_the_year_too():
 
 def test_direct_link_drops_the_at_of_the_username():
     assert miniapp.direct_link("@caccometro_bot", -1001, "recap") == "https://t.me/caccometro_bot/app?startapp=-1001_recap"
+
+
+# ---------------------------------------------------------------- the picture of the year of a group (#234)
+
+@pytest.mark.parametrize("language, conquests, previous", [("it", True, True), ("en", False, False)])
+def test_the_group_picture_is_a_png_of_4_by_5(language, conquests, previous):
+    from datetime import timedelta
+    from caccometro import i18n
+    from caccometro.trophies import group_recap
+    i18n.use(language)
+    start = date(2025, 7, 1) if previous else date(2026, 1, 1)  # the year before, and the year
+    days = [(start + timedelta(days=n)).isoformat() for n in range(365 if previous else 200)]
+    daily = {1: {d: 2 for d in days}, 2: {d: 1 for d in days}, 3: {d: 1 for d in days}, 4: {"2026-03-01": 9}}
+    stamp = int(datetime(2026, 5, 1, 12).timestamp())
+    recap = group_recap(daily, [(1, stamp, "a"), (2, stamp + 1, "b")] if conquests else [], 2026)
+    assert (recap.conqueror is not None) == conquests and (recap.previous_total is not None) == previous
+    png = charts.generate_group_recap_image(recap, {1: "Mario", 2: "A very long name indeed", 3: "Giulia", 4: "Anna"})
+    assert png.startswith(b"\x89PNG") and int.from_bytes(png[16:20], "big") == 1080 and int.from_bytes(png[20:24], "big") == 1350
+
+
+def test_the_group_picture_handles_ties_and_a_podium_of_two():
+    from caccometro.trophies import group_recap
+    daily = {1: {f"2026-01-{n:02d}": 1 for n in range(1, 32)}, 2: {f"2026-01-{n:02d}": 1 for n in range(1, 32)}}
+    recap = group_recap(daily, [], 2026)
+    assert [(place, ids) for place, ids, _ in recap.podium] == [(1, [1, 2])]
+    assert [t[1] for t in charts._group_tiles(recap, {1: "Mario", 2: "Giulia"})][:2] == ["Mario e Giulia", "Mario e Giulia"]
+    assert charts.generate_group_recap_image(recap, {1: "Mario", 2: "Giulia"}).startswith(b"\x89PNG")
+
+
+def test_holders_of_a_title():
+    names = {1: "Mario", 2: "Giulia", 3: "Anna", 4: "Luca"}
+    assert charts._holders([1], names) == "Mario"
+    assert charts._holders([1, 2], names) == "Mario e Giulia"
+    assert charts._holders([1, 2, 3], names) == "3 persone"
+    assert charts._holders([1], {1: "A" * 30}) == "A" * 13 + "…"

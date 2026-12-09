@@ -348,6 +348,24 @@ Every sentence the bot can send, in English and Italian, from `caccometro/i18n.p
 | day streak | giorno di fila |
 | day streak | giorni di fila |
 
+## Group: the picture of the year of the group (#234)
+
+| English | Italian |
+| --- | --- |
+| Your {year} | Il vostro {year} |
+| {people} people · {per_day} per day | {people} persone · {per_day} al giorno |
+| {n} people | {n} persone |
+| {a} and {b} | {a} e {b} |
+| {n} months won | {n} mesi vinti |
+| 1 month won | 1 mese vinto |
+| {n} days in a row | {n} giorni di fila |
+| in one day | in un giorno |
+| record: {n} {when} | record: {n} {when} |
+| best day: {month} {day} | giorno top: {day} {month} |
+| conqueror ({n}) | conquistatore ({n}) |
+| season king ({n}) | re della stagione ({n}) |
+| best month: {n} | mese top: {n} |
+
 ## Shared: charts
 
 | English | Italian |
