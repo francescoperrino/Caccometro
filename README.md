@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/francescoperrino/Caccometro/actions/workflows/tests.yml"><img src="https://github.com/francescoperrino/Caccometro/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <a href="https://github.com/francescoperrino/Caccometro/releases/latest"><img src="https://img.shields.io/github/v/release/francescoperrino/Caccometro" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/francescoperrino/Caccometro" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/francescoperrino/Caccometro" alt="License: AGPL-3.0"></a>
 </p>
 
 <p align="center">
@@ -190,6 +190,8 @@ The bot reads the group messages to find the 💩: this is why its **Group Priva
 
 ## License
 
-Caccometro is released under the [MIT](LICENSE) license.
+Caccometro is released under the [GNU AGPL-3.0](LICENSE) license. Copyright (C) 2024-2026 Francesco Perrino.
+
+If you run a modified version of the bot for other people, the license asks you to offer them the source code of your version.
 
 The maps use tiles and data from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, available under the Open Database License.

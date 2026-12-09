@@ -124,6 +124,10 @@ flowchart TD
 - No secrets in the repository: tokens live in `.env` (not tracked) or in environment variables.
 - The documentation: [README.md](README.md) for the people who use the bot, `docs/` and this file for the people who work on it. Keep the README commands table and the menus in `docs/deployment.md` in step with `menus.MENU`. The infographics in `docs/images/` are drawn by `tools/draw_infographics.py`: change the flow there and run it again. The other diagrams are Mermaid with one style, in `tools/mermaid_style.py`: start a new one with its `FRONTMATTER`, an `accTitle` and an `accDescr`, and use only its `classDef` lines (a test checks all three; the reasons are in [docs/research/diagrams.md](docs/research/diagrams.md)).
 
+## License
+
+Caccometro is released under the [GNU AGPL-3.0](LICENSE). By opening a pull request you offer your change under the same license.
+
 ## Git hooks
 
 The hooks in `.githooks/` run once enabled with `git config core.hooksPath .githooks`:
