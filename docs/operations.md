@@ -122,7 +122,7 @@ flowchart TD
     keep("📦 <b>Keep the last 14 copies</b><br/>the first copy of each month<br/>also goes to backups/db_monthly/")
     failed("FAILED on stderr, exit code 1,<br/>Telegram alert to the maintainer<br/>(the copy stays, never monthly)")
     summary("📊 <b>3. log_summary.py</b><br/>summary of the last 24 hours<br/>to logs/ with a copy of the logs,<br/>the last 30 of each kept")
-    wrong{"A lost reply, a new or repeated error,<br/>a slow update, error log lines,<br/>or a log not downloaded?"}
+    wrong{"An error (even a single one),<br/>an unknown error log line,<br/>or a log not downloaded?"}
     alert("✈️ <b>4. One Telegram alert</b><br/>with all the reasons")
     quiet["nothing sent"]
     cron --> download --> healthy
@@ -147,7 +147,7 @@ flowchart TD
 
 - **Backup** (`tools/backup_db.py [--keep N]`): the alerts are sent by `tools/alert.py`, through the development bot (`BOT_TOKEN` of the local `.env`) to the `ALERT_CHAT_ID` chat; without that variable nothing is sent. When the backup works nothing arrives.
 - **Log summary** (`tools/log_summary.py`): built mostly on the line the bot writes for every update ([architecture.md](architecture.md)). It shows the updates received (private and group), retries towards Telegram, lost replies, updates ended by an error, calls refused by the webhook (403), slowest webhook call, every command with how many times it was used and its median and worst time, errors grouped by kind, exceptions with their time, restarts of the app (server log), lines of the web server error log and the other requests to the server (the Mini App ones too, grouped by page without the query), without the uptime checks. The expected kinds of error are listed in `KNOWN` in the script; the kinds already reported are in `logs/seen_kinds.txt`. The downloaded logs are kept compressed in `logs/logs_<date>.tar.gz`, the last 30 nights, like the summaries.
-- **Alerts of the summary**: one Telegram message lists every reason to look: a lost reply, a kind of error never seen, an error (not a warning) outside `KNOWN` seen at least twice, a message (💩, sticker, location) slower than 5 s or a command slower than 15 s (`SLOW_MS`), any line in the web server error log.
+- **Alerts of the summary**: one Telegram message lists every reason to look: any error (not a warning) outside `KNOWN`, even a single one and even if already seen, a warning of a kind never seen, a line of the web server error log that is not in `KNOWN_SERVER_ERRORS`. Nothing about the hosting proxy is sent: slow updates, lost replies, `Timed out` and the 503 stay only in the summary, also when the 503 ends a Mini App exception (`Exception on /api/...`).
 - **Logs** (`tools/fetch_logs.py`): downloads the bot log and the web server logs into `logs/`, to look for errors by hand. The logs contain usernames: never publish them.
 
 ## Restoring a database
