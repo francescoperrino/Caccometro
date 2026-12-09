@@ -15,7 +15,7 @@ from caccometro.analysis import (FORECAST_WINDOW_DAYS, RECAP_DAYS, YEAR_RECAP_DA
                                  period_regularity, period_statistics)
 from caccometro.config import ROME_TZ, now_rome, period_bounds
 from caccometro.conquest import holdings, mention_of
-from caccometro.trophies import season_of, season_results, trophies_by_user
+from caccometro.trophies import group_recap, season_of, season_results, trophies_by_user
 
 SHORT_NAME = 'app'          # short name given to /newapp on BotFather, the same on both bots
 MAX_AGE_SECONDS = 24 * 3600  # older initData is refused: a copied link stops working after a day
@@ -33,7 +33,7 @@ def direct_link(bot_username, chat_id, view=None):
     Args:
         bot_username (str): the username of the bot, without the @.
         chat_id (int): the chat to open.
-        view (str): 'recap' or 'year' for a recap; None for the chat.
+        view (str): 'recap', 'year' or 'group' for a recap; None for the chat.
 
     Returns:
         str: the URL.
@@ -273,8 +273,25 @@ def recap_data(chat_id, user_id, today, yearly=False):
     return recap(daily, user_id, year, month, database.get_first_days(chat_id))
 
 
+def group_recap_data(chat_id, today):
+    """The year of a group, in the days of January the personal year recap shows (#234).
+
+    Args:
+        chat_id (int): the Telegram chat.
+        today: the current date.
+
+    Returns:
+        GroupRecap: None in a private chat, on other days, or when the group has too little to celebrate.
+    """
+    if chat_id > 0 or today.month != 1 or today.day > YEAR_RECAP_DAYS:
+        return None
+    year = today.year - 1
+    daily = database.get_daily_counts_between(chat_id, date(year - 1, 1, 1).isoformat(), date(year, 12, 31).isoformat())
+    return group_recap(daily, database.get_timed_conquests(chat_id), year)
+
+
 def recaps(chat_id, user_id, today):
-    """The recaps to show today, the year first: none, one, or in early January the year and December.
+    """The recaps to show today, the year first: none, one, or in early January the year, the year of the group and December.
 
     Args:
         chat_id (int): the Telegram chat.
@@ -284,7 +301,10 @@ def recaps(chat_id, user_id, today):
     Returns:
         list: the recaps, ready for JSON.
     """
-    return [_plain(r) for r in (recap_data(chat_id, user_id, today, yearly=True), recap_data(chat_id, user_id, today)) if r]
+    group = group_recap_data(chat_id, today)
+    return [_plain(r) for r in (recap_data(chat_id, user_id, today, yearly=True),) if r] \
+        + ([{**_plain(group), 'group': True, 'month': None}] if group else []) \
+        + [_plain(r) for r in (recap_data(chat_id, user_id, today),) if r]
 
 
 LINK_SECONDS = 15 * 60  # how long the link of a recap picture works (#217)
@@ -303,22 +323,22 @@ def _link_signature(payload, token):
     return hmac.new(hashlib.sha256(b'RecapLink' + token.encode()).digest(), payload.encode(), hashlib.sha256).hexdigest()
 
 
-def recap_link(chat_id, user_id, yearly, token, now=None):
+def recap_link(chat_id, user_id, kind, token, now=None):
     """The name of a short-lived link to a recap picture, for the download of Telegram, which sends no initData.
 
-    The name is "chat.user.yearly.expiry.signature", signed with a key drawn from the bot token, so nobody can forge one.
+    The name is "chat.user.kind.expiry.signature", signed with a key drawn from the bot token, so nobody can forge one.
 
     Args:
         chat_id (int): the Telegram chat.
         user_id (int): the person.
-        yearly (bool): True for the recap of the year.
+        kind (int): 0 for the recap of the month, 1 for the year, 2 for the year of the group.
         token (str): the token of the bot.
         now (float): the current time as time.time(); None for now.
 
     Returns:
         str: the name of the link.
     """
-    payload = f"{chat_id}.{user_id}.{int(yearly)}.{int(now or time.time()) + LINK_SECONDS}"
+    payload = f"{chat_id}.{user_id}.{int(kind)}.{int(now or time.time()) + LINK_SECONDS}"
     return f"{payload}.{_link_signature(payload, token)}"
 
 
@@ -331,13 +351,13 @@ def recap_of_link(name, token, now=None):
         now (float): the current time as time.time(); None for now.
 
     Returns:
-        (chat_id, user_id, yearly): None when the link is forged or expired.
+        (chat_id, user_id, kind): kind as in recap_link; None when the link is forged or expired.
     """
     payload, _, signature = name.rpartition('.')
     if not hmac.compare_digest(_link_signature(payload, token).encode(), signature.encode()):
         return None
-    chat_id, user_id, yearly, expiry = (int(part) for part in payload.split('.'))
-    return (chat_id, user_id, yearly == 1) if (now or time.time()) < expiry else None
+    chat_id, user_id, kind, expiry = (int(part) for part in payload.split('.'))
+    return (chat_id, user_id, kind) if (now or time.time()) < expiry else None
 
 
 def recap_image(chat_id, user_id, recap):
@@ -352,4 +372,6 @@ def recap_image(chat_id, user_id, recap):
         bytes: the PNG image.
     """
     users = database.get_users(chat_id)
+    if hasattr(recap, 'podium'):   # the year of the group
+        return charts.generate_group_recap_image(recap, {u: mention_of(users, u) for u in users})
     return charts.generate_recap_image(recap, mention_of(users, user_id))

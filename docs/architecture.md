@@ -275,13 +275,11 @@ flowchart TD
     __main__ -->|"1"| bot
     analysis -->|"1"| model
     announce -->|"1"| bot
-    announce -->|"1"| charts
     announce -->|"2"| chat
-    announce -->|"1"| conquest
-    announce -->|"6"| database
+    announce -->|"4"| database
     announce -->|"1"| formatting
-    announce -->|"1"| miniapp
-    announce -->|"5"| trophies
+    announce -->|"3"| miniapp
+    announce -->|"4"| trophies
     arguments -->|"1"| chat
     arguments -->|"1"| database
     bot -->|"1"| cmd_conquests
@@ -334,18 +332,18 @@ flowchart TD
     messages -->|"1"| menus
     messages -->|"1"| trophies
     miniapp -->|"9"| analysis
-    miniapp -->|"1"| charts
+    miniapp -->|"2"| charts
     miniapp -->|"2"| conquest
-    miniapp -->|"5"| database
+    miniapp -->|"6"| database
     miniapp -->|"2"| maps
-    miniapp -->|"3"| trophies
+    miniapp -->|"4"| trophies
     trophies -->|"3"| analysis
     trophies -->|"1"| conquest
     webhook -->|"2"| arguments
     webhook -->|"3"| bot
     webhook -->|"1"| chat
     webhook -->|"3"| database
-    webhook -->|"11"| miniapp
+    webhook -->|"12"| miniapp
     classDef step fill:#fffaf3,stroke:#eadccb,stroke-width:2px,color:#3b2a1e
     classDef main fill:#2f4f8f,stroke:#2f4f8f,color:#fffaf3
     classDef person fill:#5c4f42,stroke:#5c4f42,color:#fffaf3
@@ -580,7 +578,7 @@ The Mini App (#79) is one static page, `assets/webapp/index.html`, served by Fla
 - The membership check of `webhook.py` runs on the chat of every call: it must have a database (404 otherwise: the API never creates one) and the user must be a member: `getChatMember`, trusted for 5 minutes, refuses who left or was kicked (403); the private chat needs no check;
 - `/api/chat?chat=<id>` sends what does not depend on a period: the bot version (shown at the bottom of every tab), the language and today's date of the chat; the conquest map (`miniapp.conquest_data`: for each h3 resolution from 7, the tiles, to 1, the world, the hexagons with their owner, the tiles each member holds and ever conquered inside and the outline computed with `h3`, plus names, ranking, king, current season and `seasons`, the conquests and the tiles held of every season from `miniapp._season_boards`); and the records and trophies of the group and of each person (`miniapp.records_data`, the same functions as `/records` and `/trophies`); `recaps`, the month just ended of the user who opens it from the 1st to the 7th, and the year just ended from the 1st to the 14th of January (`miniapp.recaps`, `analysis.recap`; #195). The saved locations never leave the server;
 - `/api/period?chat=<id>&year=<YYYY>[&month=<MM>]` sends a month or a year (`miniapp.period_data`): the leaderboard with the forecast like `/leaderboard_month`, the statistics like `/stats_month` with the regularity of each person (`analysis.regularity`, see [the study](research/regularity_index.md)), and the counts of every day for the charts drawn by the page;
-- `/api/recap?chat=<id>` draws the recap as a picture (`charts.generate_recap_image`, 1080x1350, on the background of the month or of the year in `assets/recap/`, `charts.RECAP_STYLE` picks the generated pictures or the drawn shapes): `GET` gives it to the page (`&year=1` for the year), which shows it as the last screen of the recap; with `POST` the bot sends it in that chat (the group, or the private chat with the bot), at most once every 30 seconds per person; 403 with `{"error": "start"}` when, in private, the user never started the bot, `{"error": "chat"}` when the bot cannot write in the group. `POST` with `&to=link` gives a link `/api/recap/<chat>.<user>.<yearly>.<expiry>.<signature>.png`, signed with a key drawn from the bot token and valid 15 minutes, that serves the picture without initData as an attachment: Telegram's download (`downloadFile`, Bot API 8.0) needs it where the web view has no share sheet (Android); elsewhere the page shares the picture it already has with `navigator.share`. The midnight announcement of a new month carries a button with the direct link `startapp=<chat_id>_recap`, which opens the recap; on the 1st of January a second button, `_year`, opens the year. `/app/recap/<month>.jpg` serves the drawn backgrounds behind the screens of the recap.
+- `/api/recap?chat=<id>` draws the recap as a picture (`charts.generate_recap_image`, 1080x1350, on the background of the month or of the year in `assets/recap/`, `charts.RECAP_STYLE` picks the generated pictures or the drawn shapes): `GET` gives it to the page (`&year=1` for the year), which shows it as the last screen of the recap; with `POST` the bot sends it in that chat (the group, or the private chat with the bot), at most once every 30 seconds per person; 403 with `{"error": "start"}` when, in private, the user never started the bot, `{"error": "chat"}` when the bot cannot write in the group. `POST` with `&to=link` gives a link `/api/recap/<chat>.<user>.<kind>.<expiry>.<signature>.png` (kind 0 month, 1 year, 2 year of the group), signed with a key drawn from the bot token and valid 15 minutes, that serves the picture without initData as an attachment: Telegram's download (`downloadFile`, Bot API 8.0) needs it where the web view has no share sheet (Android); elsewhere the page shares the picture it already has with `navigator.share`. The midnight announcement of a new month carries a button with the direct link `startapp=<chat_id>_recap`, which opens the recap; on the 1st of January a second button, `_year`, opens the year, and in a group with a year to celebrate a row above them, `_group`, opens the year of the group (#234): `/api/chat` carries it in `recaps` (`group: true`, from `trophies.group_recap`, in the same days as the year, never in a private chat), `/api/recap?group=1` draws its picture (`charts.generate_group_recap_image`; `POST` without `to=link` answers 400, the announcement already sent the picture to the group),; the link of its download has kind 2. `/app/recap/<month>.jpg` serves the drawn backgrounds behind the screens of the recap.
 
 ```mermaid
 ---

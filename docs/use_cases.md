@@ -3111,16 +3111,16 @@ flowchart LR
     conquest -.->|"14.#nbsp;(counts, king)<br/>27.#nbsp;(held, king)"| miniapp
     miniapp -->|"15.#nbsp;owners<br/>17.#nbsp;grouped"| maps
     maps -.->|"16.#nbsp;tiles<br/>18.#nbsp;owner_of"| miniapp
-    miniapp -->|"20, 24.#nbsp;season_of<br/>22.#nbsp;season_results<br/>32.#nbsp;trophies_by_user"| trophies
+    miniapp -->|"20, 24.#nbsp;season_of<br/>22.#nbsp;season_results<br/>32.#nbsp;trophies_by_user<br/>41.#nbsp;group_recap"| trophies
     trophies -.->|"21, 25.#nbsp;season"| miniapp
     trophies -->|"23.#nbsp;holdings"| conquest
-    miniapp -->|"29.#nbsp;analyze_users<br/>31.#nbsp;analyze_group<br/>41.#nbsp;recap"| analysis
+    miniapp -->|"29.#nbsp;analyze_users<br/>31.#nbsp;analyze_group<br/>48.#nbsp;recap"| analysis
     analysis -.->|"30.#nbsp;people"| miniapp
-    trophies -->|"33, 34.#nbsp;parse_counts<br/>36.#nbsp;consecutive_runs"| analysis
-    analysis -.->|"35.#nbsp;counts"| trophies
-    miniapp -->|"38.#nbsp;get_daily_counts_between<br/>40.#nbsp;get_first_days"| database
-    database -.->|"39.#nbsp;daily"| miniapp
-    webhook -.->|"42.#nbsp;HTTP response"| miniapp_page
+    trophies -->|"33, 34, 42.#nbsp;parse_counts<br/>36, 44.#nbsp;consecutive_runs"| analysis
+    analysis -.->|"35, 43.#nbsp;counts"| trophies
+    miniapp -->|"38, 45.#nbsp;get_daily_counts_between<br/>40.#nbsp;get_timed_conquests<br/>47.#nbsp;get_first_days"| database
+    database -.->|"39, 46.#nbsp;daily"| miniapp
+    webhook -.->|"49.#nbsp;HTTP response"| miniapp_page
     classDef step fill:#fffaf3,stroke:#eadccb,stroke-width:2px,color:#3b2a1e
     classDef person fill:#5c4f42,stroke:#5c4f42,color:#fffaf3
     class webhook,miniapp,database,conquest,maps,trophies,analysis step
@@ -3221,6 +3221,16 @@ sequenceDiagram
             trophies->>analysis: consecutive_runs(sorted(counts), counts)
         end
         webhook->>miniapp: recaps(chat_id, user_id, today)
+        miniapp->>database: get_daily_counts_between(chat_id, date(year - 1, 1, 1).isoform...)
+        database-->>miniapp: daily
+        miniapp->>database: get_timed_conquests(chat_id)
+        miniapp->>trophies: group_recap(daily, database.get_timed_conquests(c...)
+        Note over trophies: monthly_winners() as above
+        loop for (user_id, user_rows) in rows.items()
+            trophies->>analysis: parse_counts(user_rows)
+            analysis-->>trophies: counts
+            trophies->>analysis: consecutive_runs(sorted(counts), counts)
+        end
         miniapp->>database: get_daily_counts_between(chat_id, start.isoformat(), end.isofo...)
         database-->>miniapp: daily
         miniapp->>database: get_first_days(chat_id)
@@ -3265,8 +3275,16 @@ sequenceDiagram
     - `analysis.parse_counts` (see above)
     - `analysis.consecutive_runs` (see above)
 - `miniapp.recaps`
-  - `miniapp.recap_data`
+  - `miniapp.group_recap_data`
     - `database.get_daily_counts_between`
+    - `trophies.group_recap`
+      - `trophies.monthly_winners` (see above)
+      - `analysis.parse_counts` (see above)
+      - `analysis.consecutive_runs` (see above)
+      - `trophies.season_results` (see above)
+    - `database.get_timed_conquests` (see above)
+  - `miniapp.recap_data`
+    - `database.get_daily_counts_between` (see above)
     - `analysis.recap`
       - `analysis.consecutive_runs` (see above)
       - `analysis.period_regularity`
@@ -3469,25 +3487,29 @@ flowchart LR
     chat("<b>chat.py</b>")
     conquest("<b>conquest.py</b>")
     formatting("<b>formatting.py</b>")
-    charts("<b>charts.py</b>")
     miniapp("<b>miniapp.py</b>")
+    charts("<b>charts.py</b>")
     task -->|"1.#nbsp;main"| announce
-    announce -->|"2, 23, 31.#nbsp;get_language<br/>3.#nbsp;get_all_user_rows<br/>11, 17.#nbsp;get_timed_conquests<br/>15.#nbsp;get_daily_counts_between<br/>24.#nbsp;get_users"| database
-    database -.->|"4.#nbsp;(rows_by_user, users)<br/>16.#nbsp;daily<br/>25.#nbsp;users"| announce
-    announce -->|"5.#nbsp;monthly_winners<br/>7.#nbsp;yearly_winners<br/>9.#nbsp;season_of<br/>12.#nbsp;season_results<br/>18.#nbsp;group_recap"| trophies
-    trophies -->|"6, 19.#nbsp;parse_counts<br/>21.#nbsp;consecutive_runs"| analysis
+    announce -->|"2, 24, 36.#nbsp;get_language<br/>3.#nbsp;get_all_user_rows<br/>11.#nbsp;get_timed_conquests"| database
+    database -.->|"4.#nbsp;(rows_by_user, users)"| announce
+    announce -->|"5.#nbsp;monthly_winners<br/>7.#nbsp;yearly_winners<br/>9.#nbsp;season_of<br/>12.#nbsp;season_results"| trophies
+    trophies -->|"6, 20.#nbsp;parse_counts<br/>22.#nbsp;consecutive_runs"| analysis
     announce -->|"8.#nbsp;escape_md"| chat
-    trophies -.->|"10.#nbsp;key<br/>22.#nbsp;recap"| announce
+    trophies -.->|"10.#nbsp;key"| announce
     trophies -->|"13.#nbsp;holdings"| conquest
     announce -->|"14.#nbsp;format_new_period"| formatting
-    analysis -.->|"20.#nbsp;counts"| trophies
-    announce -->|"26.#nbsp;mention_of"| conquest
-    announce -->|"27.#nbsp;generate_group_recap_image"| charts
-    announce -->|"28, 29.#nbsp;direct_link"| miniapp
-    announce -->|"30.#nbsp;send_message"| telegram
+    announce -->|"15.#nbsp;group_recap_data<br/>25.#nbsp;recap_image<br/>32, 33, 34.#nbsp;direct_link"| miniapp
+    miniapp -->|"16.#nbsp;get_daily_counts_between<br/>18.#nbsp;get_timed_conquests<br/>26.#nbsp;get_users"| database
+    database -.->|"17.#nbsp;daily<br/>27.#nbsp;users"| miniapp
+    miniapp -->|"19.#nbsp;group_recap"| trophies
+    analysis -.->|"21.#nbsp;counts"| trophies
+    miniapp -.->|"23.#nbsp;recap"| announce
+    miniapp -->|"28, 30.#nbsp;mention_of"| conquest
+    miniapp -->|"29.#nbsp;generate_group_recap_image<br/>31.#nbsp;generate_recap_image"| charts
+    announce -->|"35.#nbsp;send_message"| telegram
     classDef step fill:#fffaf3,stroke:#eadccb,stroke-width:2px,color:#3b2a1e
     classDef person fill:#5c4f42,stroke:#5c4f42,color:#fffaf3
-    class announce,database,trophies,analysis,chat,conquest,formatting,charts,miniapp step
+    class announce,database,trophies,analysis,chat,conquest,formatting,miniapp,charts step
     class task,telegram person
 ```
 
@@ -3534,8 +3556,8 @@ sequenceDiagram
     participant chat as chat.py
     participant conquest as conquest.py
     participant formatting as formatting.py
-    participant charts as charts.py
     participant miniapp as miniapp.py
+    participant charts as charts.py
     rect rgb(255, 250, 243)
         task->>announce: main(argv)
         loop for chat_id in _chat_ids()
@@ -3559,26 +3581,34 @@ sequenceDiagram
                 end
             end
             announce->>formatting: format_new_period(today, month, year, names, season)
-            announce->>database: get_daily_counts_between(chat_id, date(year - 1, 1, 1).isoform...)
-            database-->>announce: daily
-            announce->>database: get_timed_conquests(chat_id)
-            announce->>trophies: group_recap(daily, database.get_timed_conquests(c...)
+            announce->>miniapp: group_recap_data(chat_id, today)
+            miniapp->>database: get_daily_counts_between(chat_id, date(year - 1, 1, 1).isoform...)
+            database-->>miniapp: daily
+            miniapp->>database: get_timed_conquests(chat_id)
+            miniapp->>trophies: group_recap(daily, database.get_timed_conquests(c...)
             loop for (user_id, user_rows) in rows.items()
                 trophies->>analysis: parse_counts(user_rows)
                 analysis-->>trophies: counts
                 trophies->>analysis: consecutive_runs(sorted(counts), counts)
             end
-            trophies-->>announce: recap
+            miniapp-->>announce: recap
             announce->>database: get_language(chat_id)
-            announce->>database: get_users(chat_id)
-            database-->>announce: users
-            announce->>conquest: mention_of(users, user_id)
-            announce->>charts: generate_group_recap_image(recap, {user_id: mention_of(users, us...)
+            announce->>miniapp: recap_image(chat_id, None, recap)
+            miniapp->>database: get_users(chat_id)
+            database-->>miniapp: users
+            opt hasattr(recap, 'podium')
+                miniapp->>conquest: mention_of(users, u)
+                miniapp->>charts: generate_group_recap_image(recap, {u: mention_of(users, u) for u...)
+                Note over miniapp: returns
+            end
+            miniapp->>conquest: mention_of(users, user_id)
+            miniapp->>charts: generate_recap_image(recap, mention_of(users, user_id))
             opt text is not None or card is not None
                 announce->>miniapp: direct_link(BOT_USERNAME, chat_id, 'recap')
                 opt today.month == 1
                     announce->>miniapp: direct_link(BOT_USERNAME, chat_id, 'year')
                 end
+                announce->>miniapp: direct_link(BOT_USERNAME, chat_id, 'group')
             end
         end
         loop for (chat_id, text, button, card) in ...
@@ -3608,15 +3638,22 @@ sequenceDiagram
   - `conquest.holdings`
 - `database.get_timed_conquests`
 - `formatting.format_new_period`
-- `database.get_daily_counts_between`
-- `trophies.group_recap`
-  - `trophies.monthly_winners` (see above)
-  - `analysis.parse_counts` (see above)
-  - `analysis.consecutive_runs`
-  - `trophies.season_results` (see above)
-- `database.get_users`
-- `charts.generate_group_recap_image`
-- `conquest.mention_of`
+- `miniapp.group_recap_data`
+  - `database.get_daily_counts_between`
+  - `trophies.group_recap`
+    - `trophies.monthly_winners` (see above)
+    - `analysis.parse_counts` (see above)
+    - `analysis.consecutive_runs`
+    - `trophies.season_results` (see above)
+  - `database.get_timed_conquests` (see above)
+- `miniapp.recap_image`
+  - `database.get_users`
+  - `analysis.recap`
+    - `analysis.consecutive_runs` (see above)
+    - `analysis.period_regularity`
+  - `charts.generate_group_recap_image`
+  - `conquest.mention_of`
+  - `charts.generate_recap_image`
 - `miniapp.direct_link`
 
 </details>

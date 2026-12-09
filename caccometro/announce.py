@@ -20,14 +20,13 @@ from datetime import date, datetime, timedelta
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
-from caccometro import charts, database, i18n, miniapp
+from caccometro import database, i18n, miniapp
 from caccometro.bot import application
 from caccometro.chat import PHOTO_READ_TIMEOUT, escape_md
-from caccometro.conquest import mention_of
 from caccometro.config import BOT_USERNAME, PROJECT_DIR, now_rome
 from caccometro.formatting import format_new_period
 from caccometro.i18n import tr
-from caccometro.trophies import group_recap, monthly_winners, season_of, season_results, yearly_winners
+from caccometro.trophies import monthly_winners, season_of, season_results, yearly_winners
 
 logger = logging.getLogger(__name__)
 
@@ -81,26 +80,23 @@ def _group_card(chat_id, today: date):
     Returns:
         bytes: the PNG image; None outside January, in a private chat, or when the group has too little to celebrate.
     """
-    if today.month != 1 or chat_id > 0:
-        return None
-    year = today.year - 1
-    daily = database.get_daily_counts_between(chat_id, date(year - 1, 1, 1).isoformat(), date(year, 12, 31).isoformat())
-    recap = group_recap(daily, database.get_timed_conquests(chat_id), year)
+    recap = miniapp.group_recap_data(chat_id, today)
     if recap is None:
         return None
     i18n.use(database.get_language(chat_id))
-    users = database.get_users(chat_id)
-    return charts.generate_group_recap_image(recap, {user_id: mention_of(users, user_id) for user_id in daily})
+    return miniapp.recap_image(chat_id, None, recap)
 
 
-def _recap_button(chat_id, today):
+def _recap_button(chat_id, today, group=False):
     """The buttons under the announcement of a new month.
 
-    They open the Mini App on the recap of the month just ended, and on the 1st of January on the recap of the year too.
+    They open the Mini App on the recap of the month just ended, and on the 1st of January on the recap of the year too, and
+    in a group with a year to celebrate (`group`) on its own recap, in a row above.
 
     Args:
         chat_id (int): the Telegram chat.
         today (date): the first day of a month.
+        group (bool): True to add the button of the year of the group.
 
     Returns:
         InlineKeyboardMarkup: the buttons.
@@ -108,7 +104,8 @@ def _recap_button(chat_id, today):
     buttons = [InlineKeyboardButton(tr("✨ Il tuo mese"), url=miniapp.direct_link(BOT_USERNAME, chat_id, 'recap'))]
     if today.month == 1:
         buttons.insert(0, InlineKeyboardButton(tr("✨ Il tuo anno"), url=miniapp.direct_link(BOT_USERNAME, chat_id, 'year')))
-    return InlineKeyboardMarkup([buttons])
+    rows = [[InlineKeyboardButton(tr("🎉 L'anno del gruppo"), url=miniapp.direct_link(BOT_USERNAME, chat_id, 'group'))]] if group else []
+    return InlineKeyboardMarkup(rows + [buttons])
 
 
 async def _announce(today: date, dry_run=False):
@@ -126,7 +123,7 @@ async def _announce(today: date, dry_run=False):
             logger.exception(f"Announcement for chat {chat_id} failed")
             continue
         if text is not None or card is not None:
-            messages.append((chat_id, text, _recap_button(chat_id, today), card))
+            messages.append((chat_id, text, _recap_button(chat_id, today, card is not None), card))
     if dry_run:
         for chat_id, text, _, card in messages:
             print(f"--- {chat_id}\n{text}\n")

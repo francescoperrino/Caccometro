@@ -465,6 +465,7 @@ EN = {
     "re della stagione ({n})": "season king ({n})",
     "mese top: {n}": "best month: {n}",
     "Il vostro {year} in una foto 💩": "Your {year} in one picture 💩",
+    "🎉 L'anno del gruppo": "🎉 The group's year",
 
     # Shared: charts
     "Classifica di {title}": "Leaderboard of {title}",

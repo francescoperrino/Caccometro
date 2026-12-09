@@ -878,7 +878,8 @@ def generate_group_recap_image(recap, names):
         for i, (icon, first, second) in enumerate(tiles):
             alone = i == len(tiles) - 1 and len(tiles) % 2 == 1
             x, y = ix + (0 if alone else (i % 2) * (half + gap)), base + 0.2 + (i // 2) * (tile_h + tile_gap)
-            _recap_tile(ax, text, x, y, inner if alone else half, tile_h, bottom_colour, icon, first, second, 15, 11, .72, text_x=0.72)
+            size = 15 if len(first) <= 14 else max(11, 15 * 14 / len(first))   # two long names: smaller, not cut
+            _recap_tile(ax, text, x, y, inner if alone else half, tile_h, bottom_colour, icon, first, second, size, 11, .72, text_x=0.72)
         text(ix + inner, height - m - 0.2, f'Caccometro v{__version__}', r['version_size'], alpha=.75, ha='right', stroke=True)
         buffer = io.BytesIO()
         fig.savefig(buffer, format='png', dpi=PX, facecolor=r['background'])
