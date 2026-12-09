@@ -9,7 +9,7 @@ from datetime import datetime
 
 import h3
 
-from caccometro.config import PROJECT_DIR, now_rome, period_bounds
+from caccometro.config import PROJECT_DIR, ROME_TZ, STORING_FORMAT, now_rome, period_bounds
 from caccometro.model import User
 
 # One database file per chat lives in this folder
@@ -20,8 +20,9 @@ DB_FOLDER = str(PROJECT_DIR / 'db')
 #   2   = counts keyed by Telegram user ID, plus a users table
 #   3   = conquest game: conquests and last_poop tables (#156)
 #   4   = conquest tiles at h3 resolution 7: every saved conquest recalculated from its location (#174)
-SCHEMA_VERSION = 4
-SCHEMA_4_RESOLUTION = 7   # frozen: a later change of conquest.RESOLUTION needs a schema 5
+#   5   = one row per 💩 in poops, with its time and conquest; user_count and conquests become views (#233)
+SCHEMA_VERSION = 5
+SCHEMA_4_RESOLUTION = 7   # frozen: a later change of conquest.RESOLUTION needs a new schema version
 
 # Database files whose schema has already been checked by this process
 _schema_ready = set()
@@ -94,9 +95,9 @@ def _backup_legacy_database(conn, path):
         backup.close()
 
 def _ensure_schema(path):
-    """Create the schema if missing, or migrate a legacy database to the user-ID schema.
+    """Create the schema if missing, or migrate an older database step by step to the current schema.
 
-    The migration runs in a single transaction. The legacy rows are kept untouched in the
+    Each step runs in a single transaction. The legacy rows are kept untouched in the
     user_count_legacy table: they are linked to user IDs later, on explicit request.
 
     Args:
@@ -109,47 +110,123 @@ def _ensure_schema(path):
             return
         if _has_legacy_table(conn):
             _backup_legacy_database(conn, path)
-        conn.execute('BEGIN IMMEDIATE')
-        try:
-            # Another worker may have migrated the database while we were waiting for the lock
-            if conn.execute('PRAGMA user_version').fetchone()[0] < SCHEMA_VERSION:
-                if _has_legacy_table(conn):
-                    conn.execute('ALTER TABLE user_count RENAME TO user_count_legacy')
-                conn.execute('''CREATE TABLE IF NOT EXISTS users
-                                (user_id INTEGER PRIMARY KEY,
-                                 username TEXT,
-                                 display_name TEXT NOT NULL)''')
-                conn.execute('''CREATE TABLE IF NOT EXISTS user_count
-                                (user_id INTEGER NOT NULL,
-                                 date TEXT NOT NULL,
-                                 count INTEGER NOT NULL DEFAULT 0,
-                                 PRIMARY KEY (user_id, date)) WITHOUT ROWID''')
-                conn.execute('CREATE INDEX IF NOT EXISTS idx_user_count_date ON user_count (date)')
-                conn.execute('CREATE INDEX IF NOT EXISTS idx_users_username ON users (username COLLATE NOCASE)')
-                # Every conquest is kept: the owner of a tile is its latest row (the order the bot handled them)
-                conn.execute('''CREATE TABLE IF NOT EXISTS conquests
-                                (user_id INTEGER NOT NULL,
-                                 ts INTEGER NOT NULL,
-                                 cell TEXT NOT NULL,
-                                 lat REAL NOT NULL,
-                                 lon REAL NOT NULL)''')
-                conn.execute('CREATE INDEX IF NOT EXISTS idx_conquests_cell ON conquests (cell)')
-                # Time of the last 💩 of each user while its conquest window is unused
-                conn.execute('CREATE TABLE IF NOT EXISTS last_poop (user_id INTEGER PRIMARY KEY, ts INTEGER NOT NULL)')
-                # The tile of every conquest again from its location, at the resolution of schema 4 (rows keep their order)
-                conn.create_function('cell_of', 2, lambda lat, lon: h3.latlng_to_cell(lat, lon, SCHEMA_4_RESOLUTION),
-                                     deterministic=True)
-                conn.execute('UPDATE conquests SET cell = cell_of(lat, lon)')
-                conn.execute(f'PRAGMA user_version = {SCHEMA_VERSION}')
-            conn.execute('COMMIT')
-        except Exception:
-            conn.execute('ROLLBACK')
-            raise
+        for version, migrate in ((4, _migrate_to_4), (5, _migrate_to_5)):
+            conn.execute('BEGIN IMMEDIATE')
+            try:
+                # Another worker may have migrated the database while we were waiting for the lock
+                if conn.execute('PRAGMA user_version').fetchone()[0] < version:
+                    migrate(conn)
+                    conn.execute(f'PRAGMA user_version = {version}')
+                conn.execute('COMMIT')
+            except Exception:
+                conn.execute('ROLLBACK')
+                raise
     finally:
         conn.close()
 
+def _migrate_to_4(conn):
+    """Bring a database of schema 0 to 3, or a new one, to schema 4 (inside the caller's transaction).
+
+    Args:
+        conn (sqlite3.Connection): an open connection.
+    """
+    if _has_legacy_table(conn):
+        conn.execute('ALTER TABLE user_count RENAME TO user_count_legacy')
+    conn.execute('''CREATE TABLE IF NOT EXISTS users
+                    (user_id INTEGER PRIMARY KEY,
+                     username TEXT,
+                     display_name TEXT NOT NULL)''')
+    conn.execute('''CREATE TABLE IF NOT EXISTS user_count
+                    (user_id INTEGER NOT NULL,
+                     date TEXT NOT NULL,
+                     count INTEGER NOT NULL DEFAULT 0,
+                     PRIMARY KEY (user_id, date)) WITHOUT ROWID''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_user_count_date ON user_count (date)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_users_username ON users (username COLLATE NOCASE)')
+    # Every conquest is kept: the owner of a tile is its latest row (the order the bot handled them)
+    conn.execute('''CREATE TABLE IF NOT EXISTS conquests
+                    (user_id INTEGER NOT NULL,
+                     ts INTEGER NOT NULL,
+                     cell TEXT NOT NULL,
+                     lat REAL NOT NULL,
+                     lon REAL NOT NULL)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_conquests_cell ON conquests (cell)')
+    # Time of the last 💩 of each user while its conquest window is unused
+    conn.execute('CREATE TABLE IF NOT EXISTS last_poop (user_id INTEGER PRIMARY KEY, ts INTEGER NOT NULL)')
+    # The tile of every conquest again from its location, at the resolution of schema 4 (rows keep their order)
+    conn.create_function('cell_of', 2, lambda lat, lon: h3.latlng_to_cell(lat, lon, SCHEMA_4_RESOLUTION),
+                         deterministic=True)
+    conn.execute('UPDATE conquests SET cell = cell_of(lat, lon)')
+
+def _rome_date(ts):
+    """The Italian day of a time, as stored in the date column.
+
+    Args:
+        ts (int): Unix seconds.
+
+    Returns:
+        str: 'YYYY-MM-DD'.
+    """
+    return datetime.fromtimestamp(ts, ROME_TZ).strftime(STORING_FORMAT)
+
+def _migrate_to_5(conn):
+    """Move the counts, conquests and open windows of schema 4 to one row per 💩 (inside the caller's transaction).
+
+    The old tables are kept as user_count_v4, conquests_v4 and last_poop_v4. Every conquest goes to a 💩 of the
+    same user on the day of the location, or the day before; an open window gives its time to a 💩 of its day.
+
+    Args:
+        conn (sqlite3.Connection): an open connection.
+
+    Raises:
+        RuntimeError: a conquest has no 💩 to go to, or the counts or conquests differ afterwards (nothing is changed).
+    """
+    for table in ('user_count', 'conquests', 'last_poop'):
+        conn.execute(f'ALTER TABLE {table} RENAME TO {table}_v4')
+    # ts: when the 💩 was sent (NULL when unknown); loc_ts, lat, lon, cell: the conquest it made, if any
+    conn.execute('''CREATE TABLE poops
+                    (id INTEGER PRIMARY KEY,
+                     user_id INTEGER NOT NULL,
+                     date TEXT NOT NULL,
+                     ts INTEGER,
+                     loc_ts INTEGER,
+                     lat REAL,
+                     lon REAL,
+                     cell TEXT)''')
+    conn.execute('CREATE INDEX idx_poops_user_date ON poops (user_id, date)')
+    conn.execute('CREATE INDEX idx_poops_date_user ON poops (date, user_id)')  # covers the rankings of a period
+    conn.execute('CREATE INDEX idx_poops_cell ON poops (cell) WHERE cell IS NOT NULL')
+    conn.execute('''CREATE VIEW user_count AS
+                    SELECT user_id, date, COUNT(*) AS count FROM poops GROUP BY user_id, date''')
+    # The owner of a tile is its latest conquest, in the order of the locations
+    conn.execute('''CREATE VIEW conquests AS
+                    SELECT user_id, loc_ts AS ts, cell, lat, lon, id FROM poops WHERE cell IS NOT NULL''')
+    conn.execute('''INSERT INTO poops (user_id, date)
+                    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL
+                                            SELECT i + 1 FROM n WHERE i < (SELECT MAX(count) FROM user_count_v4))
+                    SELECT c.user_id, c.date FROM user_count_v4 c JOIN n ON n.i <= c.count ORDER BY c.date, c.user_id''')
+    old_conquests = conn.execute('SELECT user_id, ts, cell, lat, lon FROM conquests_v4 ORDER BY rowid').fetchall()
+    for user_id, ts, cell, lat, lon in old_conquests:
+        day = _rome_date(ts)
+        row = conn.execute('''SELECT id FROM poops
+                              WHERE user_id = ? AND date IN (?, date(?, '-1 day')) AND cell IS NULL
+                              ORDER BY date DESC, id DESC LIMIT 1''', (user_id, day, day)).fetchone()
+        if row is None:
+            raise RuntimeError(f'schema 5: no 💩 for the conquest of user {user_id} at {ts}')
+        conn.execute('UPDATE poops SET loc_ts = ?, lat = ?, lon = ?, cell = ? WHERE id = ?', (ts, lat, lon, cell, row[0]))
+    for user_id, ts in conn.execute('SELECT user_id, ts FROM last_poop_v4').fetchall():
+        conn.execute('''UPDATE poops SET ts = ? WHERE id = (SELECT MAX(id) FROM poops
+                                                         WHERE user_id = ? AND date = ? AND ts IS NULL AND cell IS NULL)''',
+                     (ts, user_id, _rome_date(ts)))
+    old_counts = conn.execute('SELECT user_id, date, count FROM user_count_v4 WHERE count > 0 ORDER BY user_id, date').fetchall()
+    if conn.execute('SELECT user_id, date, count FROM user_count ORDER BY user_id, date').fetchall() != old_counts:
+        raise RuntimeError('schema 5: the counts differ after the migration')
+    if conn.execute('SELECT user_id, ts, cell, lat, lon FROM conquests ORDER BY ts, id').fetchall() != old_conquests:
+        raise RuntimeError('schema 5: the conquests differ after the migration')
+    conn.execute('ANALYZE')  # statistics for the query planner, so it picks the covering indexes
+
 def _merge_into(old_chat_id, new_chat_id):
-    """Add the users and counts of the old database to the new one, in one transaction (same user and day: summed).
+    """Add the users and 💩 of the old database to the new one, in one transaction.
 
     A marker row in the new database makes it happen once even if the old file could not be set aside afterwards.
 
@@ -158,7 +235,7 @@ def _merge_into(old_chat_id, new_chat_id):
         new_chat_id (int): the supergroup that replaces it.
 
     Returns:
-        int: the number of count rows added, or None if the legacy history of both databases would collide.
+        int: the number of 💩 added, or None if the legacy history of both databases would collide.
     """
     old_path = _db_path(old_chat_id)
     _connect(old_chat_id).close()  # a legacy layout is migrated first
@@ -176,13 +253,8 @@ def _merge_into(old_chat_id, new_chat_id):
                 added = 0  # merged before
             else:
                 conn.execute('INSERT OR IGNORE INTO users SELECT user_id, username, display_name FROM old.users')  # the new row wins
-                added = conn.execute('''INSERT INTO user_count (user_id, date, count)
-                                        SELECT user_id, date, count FROM old.user_count WHERE true
-                                        ON CONFLICT(user_id, date) DO UPDATE SET count = count + excluded.count''').rowcount
-                # shortcut: the old conquests go after the new ones, so they win a tile both hold; the gap is minutes
-                conn.execute('INSERT INTO conquests SELECT * FROM old.conquests ORDER BY rowid')
-                conn.execute('''INSERT INTO last_poop SELECT user_id, ts FROM old.last_poop WHERE true
-                                ON CONFLICT(user_id) DO UPDATE SET ts = MAX(ts, excluded.ts)''')
+                added = conn.execute('''INSERT INTO poops (user_id, date, ts, loc_ts, lat, lon, cell)
+                                        SELECT user_id, date, ts, loc_ts, lat, lon, cell FROM old.poops ORDER BY id''').rowcount
                 if legacy_sql:
                     conn.execute(legacy_sql[0])
                     conn.execute('INSERT INTO user_count_legacy SELECT * FROM old.user_count_legacy')
@@ -385,40 +457,39 @@ def get_count(user_id, date, chat_id):
         conn.close()
     return row[0] if row else 0
 
-def add_count(user_id, date, delta, chat_id):
-    """Add a change to the count of a user on a day, in a single transaction.
+def add_count(user_id, date, delta, chat_id, ts=None):
+    """Add or remove 💩 of a user on a day, in a single transaction.
 
     Reading and writing happen under the same write lock, so concurrent updates cannot overwrite
-    each other. The count never goes below 0 (a count of 0 removes the row).
+    each other. The count never goes below 0. A removal takes the latest 💩 of the day without a
+    conquest, and the latest one with its conquest only when all of them have one.
 
     Args:
         user_id (int): Telegram ID.
         date (str): the day as 'YYYY-MM-DD'.
         delta (int): the change, e.g. +1 or -1.
         chat_id (int): the Telegram chat.
+        ts (int): Unix seconds of the 💩 that are added; None when unknown.
 
     Returns:
-        (old_count, new_count): the counts before and after the change.
+        (old_count, new_count, conquests_removed): the counts before and after the change, and how many
+        conquests went away with the removed 💩.
     """
     conn = _connect(chat_id)
     conn.isolation_level = None  # manual transaction control
     try:
         conn.execute('BEGIN IMMEDIATE')
         try:
-            row = conn.execute('SELECT count FROM user_count WHERE user_id = ? AND date = ?', (user_id, date)).fetchone()
-            old_count = row[0] if row else 0
-            new_count = max(old_count + delta, 0)
-            if new_count > 0:
-                conn.execute('''INSERT INTO user_count (user_id, date, count) VALUES (?, ?, ?)
-                                ON CONFLICT(user_id, date) DO UPDATE SET count = excluded.count''',
-                             (user_id, date, new_count))
-            elif row:
-                conn.execute('DELETE FROM user_count WHERE user_id = ? AND date = ?', (user_id, date))
+            old_count = conn.execute('SELECT COUNT(*) FROM poops WHERE user_id = ? AND date = ?', (user_id, date)).fetchone()[0]
+            conn.executemany('INSERT INTO poops (user_id, date, ts) VALUES (?, ?, ?)', [(user_id, date, ts)] * max(delta, 0))
+            removed = conn.execute('''SELECT id, cell IS NOT NULL FROM poops WHERE user_id = ? AND date = ?
+                                      ORDER BY cell IS NOT NULL, id DESC LIMIT ?''', (user_id, date, max(-delta, 0))).fetchall()
+            conn.executemany('DELETE FROM poops WHERE id = ?', [(row_id,) for row_id, _ in removed])
             conn.execute('COMMIT')
         except Exception:
             conn.execute('ROLLBACK')
             raise
-        return old_count, new_count
+        return old_count, max(old_count + delta, 0), sum(conquered for _, conquered in removed)
     finally:
         conn.close()
 
@@ -545,16 +616,12 @@ def get_days_since_last_poop(user_id, chat_id):
     """
     conn = _connect(chat_id)
     try:
-        last_day = conn.execute('''SELECT date
-                                   FROM user_count
-                                   WHERE user_id = ? AND count > 0
-                                   ORDER BY date DESC
-                                   LIMIT 1''', (user_id,)).fetchone()
+        last_day = conn.execute('SELECT MAX(date) FROM poops WHERE user_id = ?', (user_id,)).fetchone()[0]  # not the view: 50x faster
     finally:
         conn.close()
 
     if last_day:
-        last_day = datetime.strptime(last_day[0], "%Y-%m-%d").date()
+        last_day = datetime.strptime(last_day, "%Y-%m-%d").date()
         today = now_rome().date()
 
         return (today - last_day).days
@@ -564,24 +631,8 @@ def get_days_since_last_poop(user_id, chat_id):
 
 # Conquest game
 
-def open_conquest_window(user_id, ts, chat_id):
-    """Remember the time of a 💩 of the user: it opens the conquest window.
-
-    Args:
-        user_id (int): Telegram ID.
-        ts (int): Unix seconds of the 💩.
-        chat_id (int): the Telegram chat.
-    """
-    conn = _connect(chat_id)
-    try:
-        conn.execute('''INSERT INTO last_poop (user_id, ts) VALUES (?, ?)
-                        ON CONFLICT(user_id) DO UPDATE SET ts = MAX(ts, excluded.ts)''', (user_id, ts))
-        conn.commit()
-    finally:
-        conn.close()
-
 def conquer(chat_id, user_id, ts, lat, lon, cell, window):
-    """Conquer a tile if the user sent a 💩 shortly before; the window is then used up.
+    """Conquer a tile if the latest timed 💩 of the user came shortly before and has no conquest yet.
 
     One transaction, so two locations of the same window cannot both conquer.
 
@@ -603,15 +654,15 @@ def conquer(chat_id, user_id, ts, lat, lon, cell, window):
     try:
         conn.execute('BEGIN IMMEDIATE')
         try:
-            row = conn.execute('SELECT ts FROM last_poop WHERE user_id = ?', (user_id,)).fetchone()
-            if row is None or not 0 <= ts - row[0] <= window:
+            row = conn.execute('''SELECT id, ts, cell FROM poops WHERE user_id = ? AND ts IS NOT NULL
+                                  ORDER BY ts DESC, id DESC LIMIT 1''', (user_id,)).fetchone()
+            if row is None or row[2] is not None or not 0 <= ts - row[1] <= window:
                 conn.execute('COMMIT')
                 return None
-            conn.execute('DELETE FROM last_poop WHERE user_id = ?', (user_id,))
-            owner = conn.execute('SELECT user_id FROM conquests WHERE cell = ? ORDER BY rowid DESC LIMIT 1',
+            owner = conn.execute('SELECT user_id FROM conquests WHERE cell = ? ORDER BY ts DESC, id DESC LIMIT 1',
                                  (cell,)).fetchone()
-            conn.execute('INSERT INTO conquests (user_id, ts, cell, lat, lon) VALUES (?, ?, ?, ?, ?)',
-                         (user_id, ts, cell, lat, lon))
+            conn.execute('UPDATE poops SET loc_ts = ?, lat = ?, lon = ?, cell = ? WHERE id = ?',
+                         (ts, lat, lon, cell, row[0]))
             history = _conquests(conn)
             conn.execute('COMMIT')
         except Exception:
@@ -622,7 +673,7 @@ def conquer(chat_id, user_id, ts, lat, lon, cell, window):
         conn.close()
 
 def _conquests(conn):
-    """Every conquest in the order the bot handled them.
+    """Every conquest in the order of the locations.
 
     Args:
         conn (sqlite3.Connection): an open connection.
@@ -630,7 +681,7 @@ def _conquests(conn):
     Returns:
         list: [(user_id, cell)].
     """
-    return conn.execute('SELECT user_id, cell FROM conquests ORDER BY rowid').fetchall()
+    return conn.execute('SELECT user_id, cell FROM conquests ORDER BY ts, id').fetchall()
 
 def get_timed_conquests(chat_id):
     """Every conquest of the chat, with its time, for the seasons.
@@ -639,11 +690,11 @@ def get_timed_conquests(chat_id):
         chat_id (int): the Telegram chat.
 
     Returns:
-        list: [(user_id, ts, cell)] in the order they were made.
+        list: [(user_id, ts, cell)] in the order of the locations.
     """
     conn = _connect(chat_id)
     try:
-        return conn.execute('SELECT user_id, ts, cell FROM conquests ORDER BY rowid').fetchall()
+        return conn.execute('SELECT user_id, ts, cell FROM conquests ORDER BY ts, id').fetchall()
     finally:
         conn.close()
 
@@ -693,7 +744,7 @@ def count_legacy_orphans(chat_id):
 def link_legacy_username(chat_id, legacy_username, user_id):
     """Move the legacy history of a username to a user ID, ignoring the case.
 
-    Counts of the same day are summed with the ones the user already has.
+    The 💩 are added to the ones the user already has, without a time.
 
     Args:
         chat_id (int): the Telegram chat.
@@ -714,10 +765,8 @@ def link_legacy_username(chat_id, legacy_username, user_id):
                                    FROM user_count_legacy
                                    WHERE username = ? COLLATE NOCASE
                                    GROUP BY date''', (legacy_username,)).fetchall()
-            for date, count in rows:
-                conn.execute('''INSERT INTO user_count (user_id, date, count) VALUES (?, ?, ?)
-                                ON CONFLICT(user_id, date) DO UPDATE SET count = count + excluded.count''',
-                             (user_id, date, count))
+            conn.executemany('INSERT INTO poops (user_id, date) VALUES (?, ?)',
+                             [(user_id, date) for date, count in rows for _ in range(count)])
             conn.execute('DELETE FROM user_count_legacy WHERE username = ? COLLATE NOCASE', (legacy_username,))
             conn.execute('COMMIT')
         except Exception:

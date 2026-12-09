@@ -1,5 +1,6 @@
 """Conquest game (#156): the window after the 💩, ownership of the tiles, the king of the hill, /conquests."""
 import asyncio
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
@@ -88,6 +89,21 @@ def conquests(chat_id):
 
 # the window
 
+def test_remove_poop_takes_a_poop_without_a_conquest_first(chat_id):
+    poop_and_conquer("mario", MILAN)
+    send("mario", "💩", at=T0 + timedelta(hours=1))
+    replies = []
+    for _ in range(2):
+        upd = make_update(username="mario", user_id=uid("mario"))
+        asyncio.run(cmd_counts.remove_poop_command(upd, make_context("19-11-2026")))
+        replies.append(upd.message.reply_text.call_args.args[0])
+        if not replies[1:]:
+            assert len(conquests(chat_id)) == 1
+    assert "🚩" not in replies[0]
+    assert replies[1].endswith("\n🚩 Con quella 💩 se ne va anche la sua conquista.")
+    assert conquests(chat_id) == []
+
+
 def test_a_location_without_a_poop_conquers_nothing(chat_id):
     assert send("mario", location=MILAN) == "Prima la 💩, poi la conquista 😏"
     assert conquests(chat_id) == []
@@ -128,7 +144,7 @@ def test_new_stolen_and_defended_tiles_and_the_king(chat_id):
     assert poop_and_conquer("luigi", ROME, T0 + timedelta(hours=2)) == "🚩 @luigi conquista una nuova zona! Zone: 1"
     stolen = poop_and_conquer("luigi", MILAN, T0 + timedelta(hours=3))
     assert stolen == "⚔️ @luigi ruba una zona a @mario! Zone: 2\n👑 @luigi è il nuovo re della collina!"
-    row = sqlite3.connect(database._db_path(chat_id)).execute("SELECT lat, lon FROM conquests LIMIT 1").fetchone()
+    row = sqlite3.connect(database._db_path(chat_id)).execute("SELECT lat, lon FROM conquests ORDER BY ts LIMIT 1").fetchone()
     assert row == MILAN
 
 
@@ -171,13 +187,19 @@ def test_a_version_2_database_gets_the_conquest_tables(tmp_path):
 def test_a_version_3_database_gets_its_conquests_recalculated_at_the_new_resolution(tmp_path):
     import h3
     path = str(tmp_path / "db" / "-4005_bot_data.db")
-    database._connect(-4005).close()  # current schema, then turned back into a version 3 one with resolution 6 tiles
-    database._schema_ready.clear()
-    conn = sqlite3.connect(path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    conn = sqlite3.connect(path)  # a version 3 database with resolution 6 tiles
+    conn.executescript("""CREATE TABLE users (user_id INTEGER PRIMARY KEY, username TEXT, display_name TEXT NOT NULL);
+                          CREATE TABLE user_count (user_id INTEGER NOT NULL, date TEXT NOT NULL,
+                                                   count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, date)) WITHOUT ROWID;
+                          CREATE TABLE conquests (user_id INTEGER NOT NULL, ts INTEGER NOT NULL, cell TEXT NOT NULL,
+                                                  lat REAL NOT NULL, lon REAL NOT NULL);
+                          CREATE TABLE last_poop (user_id INTEGER PRIMARY KEY, ts INTEGER NOT NULL);
+                          PRAGMA user_version = 3;""")
     rows = [(1, 100, *MILAN), (2, 200, *ROME), (3, 300, 45.4780, 9.23)]
+    conn.executemany("INSERT INTO user_count VALUES (?, '1970-01-01', 1)", [(u,) for u, *_ in rows])
     conn.executemany("INSERT INTO conquests VALUES (?, ?, ?, ?, ?)",
                      [(u, ts, h3.latlng_to_cell(lat, lon, 6), lat, lon) for u, ts, lat, lon in rows])
-    conn.execute("PRAGMA user_version = 3")
     conn.commit()
     conn.close()
     assert conquests(-4005) == [(u, conquest.cell_of(lat, lon)) for u, _, lat, lon in rows]  # same order
@@ -188,10 +210,9 @@ def test_a_version_3_database_gets_its_conquests_recalculated_at_the_new_resolut
 def test_a_supergroup_merge_keeps_the_conquests():
     old, new = -100, -1001
     database.upsert_user(old, 1, "mario", "Mario")
-    database.add_count(1, "2026-11-01", 1, old)
-    database.open_conquest_window(1, 100, old)
+    database.add_count(1, "2026-11-01", 1, old, ts=100)
     database.conquer(old, 1, 200, 45.0, 9.0, "c1", conquest.WINDOW_SECONDS)
-    database.open_conquest_window(1, 300, old)  # window still open when the group is upgraded
+    database.add_count(1, "2026-11-01", 1, old, ts=300)  # window still open when the group is upgraded
     database.add_count(1, "2026-11-02", 1, new)
     assert database.migrate_chat(old, new) == "merged"
     assert conquests(new) == [(1, "c1")]

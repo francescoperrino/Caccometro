@@ -148,7 +148,7 @@ Gli stessi grafici in una chat inglese: [classifica](assets/screenshots/leaderbo
 - Ogni 💩 mandata come messaggio o sticker (non `/aggiungi_cacca`) apre una **finestra di 15 minuti**: la prima posizione mandata dentro conquista la zona in cui cade. Una conquista per ogni 💩. Una posizione senza finestra aperta non conquista niente.
 - 🚩 zona nuova, ⚔️ zona rubata a un'altra persona, 🏠 zona propria difesa. Una zona è di chi l'ha conquistata per ultimo.
 - 👑 Il **re della collina** tiene più zone di tutti; a parità il re attuale tiene la corona.
-- Ogni chat ha la sua mappa, mai azzerata; togliere una 💩 con `/togli_cacca` non toglie una conquista.
+- Ogni chat ha la sua mappa, mai azzerata; `/togli_cacca` toglie prima una 💩 senza conquista; solo quando tutte le 💩 di quel giorno ne hanno una, l'ultima se ne va con la sua conquista, e la risposta lo dice.
 - Ogni conquista arriva con una **mappa** delle zone intorno; `/conquiste` manda le zone del gruppo intorno alla sua ultima conquista, poi la Lombardia, l'Italia e il mondo intero. In queste ultime tre un esagono grande vale per le zone che contiene e prende il colore di chi ne tiene di più (a parità, di chi ha conquistato per ultimo). Se la mappa non si riesce a disegnare, la risposta arriva solo come testo.
 
 </details>
@@ -158,7 +158,7 @@ Gli stessi grafici in una chat inglese: [classifica](assets/screenshots/leaderbo
 
 I conteggi sono legati all'**ID utente di Telegram**, non allo username: chi cambia username mantiene i suoi dati, e chi non ha uno username è contato col suo nome.
 
-- I database delle prime versioni (conteggi per username) vengono **migrati automaticamente** al primo avvio. Prima si fa una copia; i vecchi dati restano in una tabella d'archivio finché non vengono collegati.
+- I database delle prime versioni (conteggi per username) vengono **migrati automaticamente** al primo avvio. Prima si fa una copia; i vecchi dati restano in una tabella d'archivio finché non vengono collegati. Anche i cambi successivi del database (per esempio una riga per ogni 💩 dalla versione 2.2) si applicano da soli, con un controllo che i conteggi e le conquiste non cambino.
 - Gli **admin** del gruppo collegano il vecchio storico alle persone con `/collega_storico`:
   1. `/collega_storico` mostra lo storico ancora da collegare;
   2. quando tutti hanno scritto almeno un messaggio, `/collega_storico auto` collega gli username identici;
@@ -172,7 +172,7 @@ I conteggi sono legati all'**ID utente di Telegram**, non allo username: chi cam
 
 ## 🔒 Privacy
 
-Il bot legge i messaggi del gruppo per trovare le 💩: per questo la sua **Group Privacy** è disattivata. Il testo dei messaggi non viene mai salvato né scritto nel log. Il bot salva, per ogni chat, ID utente Telegram, username e nome di chi scrive, e le 💩 per giorno. Per il gioco di conquista salva l'ora dell'ultima 💩 (finché la sua finestra non è usata) e, per ogni conquista, l'ora, la zona e latitudine e longitudine della posizione; il log non registra mai le coordinate. Per ogni update il log scrive solo il comando, il tipo di chat (privata o gruppo), il tempo impiegato e l'esito, senza nomi né testo. Il log registra le modifiche fatte a mano: per ogni `/aggiungi_cacca` e `/togli_cacca` chi l'ha mandato, la persona, il giorno e il conteggio prima e dopo; per `/collega_storico` il vecchio username, la persona e i giorni spostati.
+Il bot legge i messaggi del gruppo per trovare le 💩: per questo la sua **Group Privacy** è disattivata. Il testo dei messaggi non viene mai salvato né scritto nel log. Il bot salva, per ogni chat, ID utente Telegram, username e nome di chi scrive, e ogni 💩 con l'ora in cui è stata mandata (le 💩 aggiunte con `/aggiungi_cacca` e quelle di prima della versione 2.2 hanno solo il giorno). Per il gioco di conquista salva, per ogni conquista, l'ora, la zona e latitudine e longitudine della posizione; il log non registra mai le coordinate. Per ogni update il log scrive solo il comando, il tipo di chat (privata o gruppo), il tempo impiegato e l'esito, senza nomi né testo. Il log registra le modifiche fatte a mano: per ogni `/aggiungi_cacca` e `/togli_cacca` chi l'ha mandato, la persona, il giorno e il conteggio prima e dopo; per `/collega_storico` il vecchio username, la persona e i giorni spostati.
 
 ---
 

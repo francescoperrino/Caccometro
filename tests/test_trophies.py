@@ -330,7 +330,7 @@ def test_announcement_on_the_first_day_of_a_quarter_includes_the_season(seed, ch
     seed({"mario": {"2026-09-03": 1}})
     users = database.get_users(chat_id)
     conn = database._connect(chat_id)
-    conn.execute("INSERT INTO conquests (user_id, ts, cell, lat, lon) VALUES (?, ?, 'a', 0, 0)",
+    conn.execute("INSERT INTO poops (user_id, date, loc_ts, cell, lat, lon) VALUES (?, '2026-09-10', ?, 'a', 0, 0)",
                  (next(iter(users)), ts(2026, 9, 10)))
     conn.commit()
     conn.close()

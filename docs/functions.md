@@ -176,15 +176,14 @@ SQLite storage, one database file per chat: schema, migration from the legacy sc
 | `upsert_user(chat_id, user_id, username, display_name)` | Record the current username and display name of a user (writes only when something changed). | `chat` |
 | `find_user_by_username(chat_id, username)` | Find a known user by username, ignoring the case. | `arguments`, `cmd_settings` |
 | `get_count(user_id, date, chat_id)` | Count of 💩 of a user on a day. | `cmd_counts` |
-| `add_count(user_id, date, delta, chat_id)` | Add a change to the count of a user on a day, in a single transaction. | `cmd_counts`, `messages` |
+| `add_count(user_id, date, delta, chat_id, ts)` | Add or remove 💩 of a user on a day, in a single transaction. | `cmd_counts`, `messages` |
 | `get_daily_counts(chat_id, time_period, date)` | Counts of every user for every day of a month or a year. | `cmd_leaderboards` |
 | `get_daily_counts_between(chat_id, start_period, end_period)` | Like get_daily_counts, for any range of days. | `cmd_leaderboards`, `miniapp` |
 | `get_rank(chat_id, time_period, date)` | Total 💩 of every user in a month or a year, best first. | `cmd_leaderboards`, `miniapp` |
 | `get_record(user_id, chat_id)` | The counts of one user. | `cmd_records`, `messages` |
 | `get_all_user_rows(chat_id)` | The counts of every user of the chat, read with a single query. | `announce`, `cmd_leaderboards`, `cmd_records`, `webhook` |
 | `get_days_since_last_poop(user_id, chat_id)` | Days since the last 💩 of a user. | `cmd_counts` |
-| `open_conquest_window(user_id, ts, chat_id)` | Remember the time of a 💩 of the user: it opens the conquest window. | `messages` |
-| `conquer(chat_id, user_id, ts, lat, lon, cell, window)` | Conquer a tile if the user sent a 💩 shortly before; the window is then used up. | `messages` |
+| `conquer(chat_id, user_id, ts, lat, lon, cell, window)` | Conquer a tile if the latest timed 💩 of the user came shortly before and has no conquest yet. | `messages` |
 | `get_timed_conquests(chat_id)` | Every conquest of the chat, with its time, for the seasons. | `announce`, `cmd_conquests`, `cmd_records`, `webhook` |
 | `list_legacy_users(chat_id)` | The legacy usernames not yet linked to a user. | `chat`, `cmd_settings` |
 | `count_legacy_orphans(chat_id)` | Count the legacy rows without a username: they cannot be linked to anybody by name. | `cmd_settings` |

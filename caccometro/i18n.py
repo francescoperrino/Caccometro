@@ -312,6 +312,7 @@ EN = {
     "{name} il {date} ora ha {count} 💩. Tirato lo sciacquone sul passato.":
         "{name} now has {count} 💩 on {date}. The past has been flushed.",
     "Tolta: {name} il {date} resta con {count} 💩.": "Removed: {name} is left with {count} 💩 on {date}.",
+    "🚩 Con quella 💩 se ne va anche la sua conquista.": "🚩 Its conquest goes away with that 💩.",
 
     # /link_history
     "🤷 Non ci sono dati storici da collegare.": "🤷 There is no old history to link.",

@@ -326,7 +326,7 @@ flowchart TD
     maps -->|"2"| conquest
     messages -->|"3"| chat
     messages -->|"4"| conquest
-    messages -->|"7"| database
+    messages -->|"6"| database
     messages -->|"2"| formatting
     messages -->|"2"| maps
     messages -->|"1"| menus
@@ -490,15 +490,14 @@ sequenceDiagram
         tg->>hook: POST /webhook with the secret token
         hook->>bot: process_update
         bot->>msg: handle_message
-        msg->>db: add_count: +1 on the day it was sent
-        msg->>db: open_conquest_window: time of this 💩
+        msg->>db: add_count: one row on the day it was sent, with its time
         msg->>tg: reply: funny sentence, 💩 today, send your location
         hook-->>tg: 200
         you->>tg: 📍 location, within 15 minutes
         tg->>hook: POST /webhook
         hook->>bot: process_update
         bot->>msg: handle_message
-        msg->>db: conquer: one transaction checks and uses up the window, saves the conquest
+        msg->>db: conquer: one transaction checks the window and saves the conquest on that 💩
         db-->>msg: previous owner and all the conquests of the chat
         msg->>maps: zoom_map: tiles around the conquest
         maps-->>msg: JPEG, or None without the map tiles
@@ -507,7 +506,7 @@ sequenceDiagram
     end
 ```
 
-The window of each person is one row of `last_poop`. A location conquers only while that row is younger than 15 minutes, and the conquest deletes it, so one 💩 gives one conquest. The tile belongs to the latest conquest saved for it, and the history is never reset.
+The window of each person is their latest 💩 with a time. A location conquers only while that 💩 is younger than 15 minutes and has no conquest yet, and the conquest is saved on it, so one 💩 gives one conquest. The tile belongs to the latest conquest saved for it, and the history is never reset.
 
 ```mermaid
 ---
@@ -688,34 +687,41 @@ config:
 erDiagram
     accTitle: Database of a chat
     accDescr: The tables of the SQLite file of one chat and how they are linked
-    users ||--o{ user_count : "does"
-    users ||--o{ conquests : "conquers"
-    users ||--o| last_poop : "has open"
+    users ||--o{ poops : "does"
+    poops }o--|| user_count : "view: counted per day"
+    poops |o--o| conquests : "view: rows with a conquest"
     users {
         INTEGER user_id PK "Telegram user ID"
         TEXT username "without @, may be missing"
         TEXT display_name "name shown in the messages"
     }
+    poops {
+        INTEGER id PK "order of insertion"
+        INTEGER user_id "who"
+        TEXT date "YYYY-MM-DD, Italian time"
+        INTEGER ts "Unix time of the 💩, empty when unknown"
+        INTEGER loc_ts "Unix time of the location, empty without a conquest"
+        REAL lat "latitude of the conquest"
+        REAL lon "longitude of the conquest"
+        TEXT cell "h3 cell, resolution 7, of the conquest"
+    }
     user_count {
-        INTEGER user_id PK "who"
-        TEXT date PK "YYYY-MM-DD, Italian time"
-        INTEGER count "💩 of that day"
+        INTEGER user_id "view on poops"
+        TEXT date "YYYY-MM-DD"
+        INTEGER count "rows of that person and day"
+    }
+    conquests {
+        INTEGER user_id "view on poops"
+        INTEGER ts "loc_ts: Unix time of the location"
+        TEXT cell "h3 cell"
+        REAL lat "latitude"
+        REAL lon "longitude"
+        INTEGER id "the 💩, to break ties"
     }
     user_count_legacy {
         TEXT username "history by username"
         TEXT date "YYYY-MM-DD"
         INTEGER count "💩 of that day"
-    }
-    conquests {
-        INTEGER user_id "who"
-        INTEGER ts "Unix time of the location message"
-        TEXT cell "h3 cell, resolution 7"
-        REAL lat "latitude"
-        REAL lon "longitude"
-    }
-    last_poop {
-        INTEGER user_id PK "who"
-        INTEGER ts "Unix time of the last 💩, deleted when the window is used"
     }
     settings {
         TEXT key PK "language"
@@ -723,11 +729,13 @@ erDiagram
     }
 ```
 
-- `conquests` keeps every conquest: the owner of a tile is its latest row (in the order the bot handled them); holdings and the king are replayed from the history (`conquest.holdings`). Latitude and longitude are kept so the resolution can change later.
+- `poops` has one row per 💩, with the time it was sent (empty for the counts from before schema 5 and for `/add_poop`) and the conquest it made, if any. Two views keep the reads simple: `user_count (user_id, date, count)` counts the rows of each person and day, `conquests (user_id, ts, cell, lat, lon, id)` lists the rows with a conquest, `ts` being the time of the location.
+- Every conquest is kept: the owner of a tile is its latest conquest, in the order of the locations; holdings and the king are replayed from the history (`conquest.holdings`). Latitude and longitude are kept so the resolution can change later.
+- `/remove_poop` removes the latest 💩 of the day without a conquest; only when all of them have one it removes the latest, conquest included, and the reply says so.
 - `settings` is created on the first choice made with `/language`: without the table the chat speaks Italian.
 - `user_count_legacy` exists only in the chats migrated from the first version and empties as `/link_history` moves the history into `user_count`.
-- The schema version is in `PRAGMA user_version` (4 today; 3 added `conquests` and `last_poop`, 4 recalculated every conquest at h3 resolution 7 from its latitude and longitude). The migration starts by itself when the database is opened, inside `BEGIN IMMEDIATE`, after a copy `db/<chat_id>_bot_data.db.v1.bak`.
-- When a group becomes a supergroup, the database is renamed `db/<old>_bot_data.db` → `db/<new>_bot_data.db`. If the migration message arrives late and the new database already has counts, the two are merged (same user and same day are added up, conquests appended) and the old file stays as `<old>_bot_data.db.merged`. The migration also starts from the twin message in the old chat, so it gets two chances.
+- The schema version is in `PRAGMA user_version` (5 today; 3 added `conquests` and `last_poop`, 4 recalculated every conquest at h3 resolution 7 from its latitude and longitude, 5 moved counts, conquests and open windows to `poops`). Each step starts by itself when the database is opened, inside its own `BEGIN IMMEDIATE`; the first one copies a legacy database to `db/<chat_id>_bot_data.db.v1.bak`. Schema 5 keeps the old tables as `user_count_v4`, `conquests_v4` and `last_poop_v4`, attaches every conquest to a 💩 of the same person on the day of the location (or the day before) and stops, changing nothing, if a count or a conquest differs afterwards.
+- When a group becomes a supergroup, the database is renamed `db/<old>_bot_data.db` → `db/<new>_bot_data.db`. If the migration message arrives late and the new database already has counts, the two are merged (the 💩 of the old chat are added, with their conquests) and the old file stays as `<old>_bot_data.db.merged`. The migration also starts from the twin message in the old chat, so it gets two chances.
 
 ## Translations
 
