@@ -209,7 +209,7 @@ Text of the bot messages built from the results of analysis.py.
 | `format_user_trophies(name, trophies, current_streak)` | The /trophies message of one user: every trophy, then how far the next streak trophy is. | `cmd_records` |
 | `format_new_period(today, month_winners, year_winners, names, season)` | The midnight message on the first day of a month: the 💩 of the month just ended and, on January 1st, of the year. | `announce` |
 | `poop_sentence(name, hour, count, day_kind)` | A random sentence for a 💩. | `messages` |
-| `last_poop_sentence(name, days)` | A random sentence for /last_poop. | `cmd_counts` |
+| `last_poop_sentence(name, days, last_day)` | A random sentence for /last_poop, with the day of the last 💩 on a second line from yesterday on. | `cmd_counts` |
 | `day_count_sentence(name, day, count)` | A random sentence for /day_count. | `cmd_counts` |
 | `change_count_sentence(name, date, count, delta)` | A random sentence for /add_poop and /remove_poop. | `cmd_counts` |
 | `ranked_line(position, name, value)` | One line of a ranking: a medal and the name in bold for the first three. | `cmd_conquests`, `cmd_leaderboards` |
@@ -223,6 +223,7 @@ Translations of the bot messages: the Italian sentences are the keys, one dictio
 | `use(language)` | Answer in a language from now on, in the current update (or in the current chat of the announcement). | `announce`, `chat`, `cmd_settings`, `webhook` |
 | `current()` | The language in use. | `charts`, `cmd_settings` |
 | `tr(text)` | Translate an Italian sentence into the language in use. | `announce`, `arguments`, `charts`, `chat`, `cmd_conquests`, `cmd_counts`, `cmd_leaderboards`, `cmd_records`, `cmd_settings`, `formatting`, `maps`, `messages` |
+| `weekday_name(number)` | Name of a weekday in the language in use. | `formatting` |
 | `month_name(number)` | Name of a month in the language in use. | `charts`, `formatting` |
 
 ## maps.py

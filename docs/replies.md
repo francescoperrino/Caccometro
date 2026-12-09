@@ -137,6 +137,12 @@ Every sentence the bot can send, in English and Italian, from `caccometro/i18n.p
 | {name} {day}: {count} 💩. What did they eat? | {name} {day}: {count} 💩. Che cosa ha mangiato? |
 | {name} {day}: {count} 💩, record-breaking day. | {name} {day}: {count} 💩, giornata da record. |
 
+## `/last_poop` (`/ultima_cacca`): the day of the last 💩
+
+| English | Italian |
+| --- | --- |
+| 📅 Last 💩: {weekday} {date} | 📅 Ultima 💩: {weekday} {date} |
+
 ## `/last_poop` (`/ultima_cacca`)
 
 | English | Italian |

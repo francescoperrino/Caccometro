@@ -1,5 +1,7 @@
 """Users are identified by their Telegram user ID: a missing username is not a problem."""
 
+from datetime import timedelta
+
 from caccometro import cmd_counts, cmd_leaderboards, cmd_records, messages
 from caccometro import database
 from caccometro.model import User
@@ -116,3 +118,15 @@ def test_reply_to_the_topic_creation_message_is_not_a_reply_to_a_person(chat_id)
     run(cmd_counts.add_poop_command(upd, make_context("10-03-2024")))
     assert database.get_count(uid("mario"), "2024-03-10", chat_id) == 1
     assert get_user(chat_id, 777) is None
+
+
+def test_last_poop_command_says_the_day_of_the_last_poop(chat_id):
+    sender = dict(username=None, user_id=778, full_name="Anna Rossi")
+    day = database.now_rome().date() - timedelta(days=3)
+    run(messages.handle_message(make_update(text="💩", **sender), make_context()))  # registers the user
+    database.add_count(778, day.strftime("%Y-%m-%d"), 1, chat_id)
+    database.add_count(778, today(), -1, chat_id)
+    upd = make_update(**sender)
+    run(cmd_counts.last_poop_command(upd, make_context()))
+    reply = upd.message.reply_text.call_args[0][0]
+    assert "da 3 giorni" in reply and reply.endswith(day.strftime("%d-%m-%Y"))

@@ -163,6 +163,19 @@ def test_the_command_sentences_name_the_person_and_fill_every_field():
             assert "Anna" in sentence and not re.search(r"[{}]", sentence)
 
 
+def test_last_poop_says_the_day_of_the_last_poop_from_yesterday_on():
+    from caccometro import formatting, i18n
+    last = date(2026, 12, 6)  # a Sunday
+    assert formatting.last_poop_sentence("Anna", 3, last).endswith("\n📅 Ultima 💩: domenica 06-12-2026")
+    assert "\n" not in formatting.last_poop_sentence("Anna", 0, None) + formatting.last_poop_sentence("Anna", None)
+    assert "\n" not in formatting.last_poop_sentence("Anna", 3)
+    token = i18n._language.set("en")
+    try:
+        assert formatting.last_poop_sentence("Anna", 3, last).endswith("\n📅 Last 💩: Sunday 06-12-2026")
+    finally:
+        i18n._language.reset(token)
+
+
 def test_the_sentences_follow_the_number_of_days_and_of_poops():
     from caccometro import formatting
     for sentence in (formatting.last_poop_sentence("Anna", 1) for _ in range(20)):
