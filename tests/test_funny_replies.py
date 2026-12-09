@@ -36,6 +36,13 @@ def test_bridge_days():
                      date(2026, 5, 1): "holiday", date(2026, 4, 24): "work"}
 
 
+def test_the_weekdays_between_christmas_and_new_year_are_bridges():
+    # 2026: Sunday 27, Monday 28 to Thursday 31; 2027: Monday 27 to Friday 31; 2024: Friday 27 and Monday 30, Tuesday 31
+    kinds = [config.day_kind(date(y, 12, d)) for y, d in
+             ((2026, 24), (2026, 26), (2026, 27), (2026, 28), (2026, 31), (2027, 27), (2027, 31), (2024, 27), (2024, 30))]
+    assert kinds == ["work", "holiday", "weekend", "bridge", "bridge", "bridge", "bridge", "bridge", "bridge"]
+
+
 def test_a_bridge_has_its_own_ambiguous_sentences_and_neither_work_jokes_nor_day_off_ones():
     for hour in (10, 13, 16):
         pool = set(_poop_pool(hour, 2, "bridge"))
