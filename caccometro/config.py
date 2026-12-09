@@ -71,8 +71,8 @@ def is_holiday(day):
 def day_kind(day):
     """The kind of an Italian day: public holidays win over weekends, and Saturday counts as a day off.
 
-    A bridge is the Monday before a Tuesday holiday and the Friday after a Thursday holiday: not an official day off,
-    so it only changes the sentences: no work jokes, a few ambiguous ones about the bridge.
+    A bridge is the Monday before a Tuesday holiday, the Friday after a Thursday holiday and a weekday from 27 to
+    31 December: not an official day off, so it only changes the sentences: no work jokes, a few ambiguous ones.
 
     Args:
         day (date): the day.
@@ -85,7 +85,8 @@ def day_kind(day):
     if day.weekday() >= 5:
         return "weekend"
     if (day.weekday() == 0 and is_holiday(day + timedelta(days=1))) \
-            or (day.weekday() == 4 and is_holiday(day - timedelta(days=1))):
+            or (day.weekday() == 4 and is_holiday(day - timedelta(days=1))) \
+            or (day.month == 12 and day.day >= 27):
         return "bridge"
     return "work"
 
