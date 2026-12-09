@@ -65,11 +65,9 @@ def test_counts_commands_and_new_kinds():
     assert "Riavvii dell'app: 1, 17/11 09:40" in text
     assert "Righe nell'error log del server: 1" in text
     assert "1 x GET /wp-login.php 404" in text and "HEAD /" not in text
-    assert reasons == ["Risposte perse: 1",
-                       "Errore nuovo: Strange failure for @U N",
+    assert reasons == ["Errore nuovo: Strange failure for @U N",
                        "Errore nuovo: Map tile N/N/N not refreshed: using the stale copy",
-                       "Update lento: message 19.9 s alle 17/11 10:00",
-                       "Righe nell'error log del server: 1"]
+                       "Righe nell'error log del server: 1"]  # no alert for the lost reply or the slow update
 
 
 def test_seen_kinds_are_not_new_again_and_unexplained_500_is():
@@ -85,6 +83,19 @@ def test_a_repeated_error_is_an_alert_even_when_seen_but_a_repeated_warning_is_n
     reasons = ls.summarize(bot, [], SINCE, UNTIL, seen)[2]
     assert "Errore ripetuto 2 volte: Strange failure for @U N" in reasons
     assert not any("Map tile" in r for r in reasons)
+
+
+def test_the_proxy_and_the_hosting_never_make_an_alert():
+    bot = BOT[:6] + [
+        '2026-11-17 12:00:00,000 - caccometro.bot - ERROR - Update "9" caused error "Timed out" in message',
+        "2026-11-17 12:01:00,000 - root - ERROR - OSError: write error",
+        "2026-11-17 12:02:00,000 - caccometro.bot - INFO - Update 10 done: command=message chat=group ms=31700 attempts=6 outcome=lost",
+    ]
+    errors = ["2026-11-17 09:00:00,123: OSError: write error"]
+    text, new, reasons = ls.summarize(bot, [], SINCE, UNTIL, error_lines=errors)
+    assert (new, reasons) == ([], [])
+    assert "Risposte perse (tentativi finiti): 2" in text  # still in the summary
+    assert "Righe nell'error log del server: 1" in text and "<-- NUOVO" not in text
 
 
 def test_a_quiet_night_has_no_reasons():

@@ -5,8 +5,8 @@ Meant for the nightly cron job, after backup_db.py. The summary is also kept in 
 downloaded logs in logs/logs_<date>.tar.gz (the last 30 of each).
 Reads the bot log (caccometro.log, mostly the "Update N done" line of every update) and the web server logs
 (access, error and server log). One private Telegram message, like a failed backup (see alert.py), lists the
-reasons to look: a lost reply, a kind of error never seen (logs/seen_kinds.txt) or repeated, a slow update, lines in
-the web server error log.
+reasons to look: a kind of error never seen (logs/seen_kinds.txt) or repeated, a line of the web server error log
+of an unknown kind. Slow updates and lost replies are the hosting proxy: they are only in the summary.
 """
 import re
 import statistics
@@ -24,13 +24,16 @@ STAMP = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")  # error and server log
 RESTART = "WSGI app 0 (mountpoint='') ready"  # the server log line of every start of the app (deploy, reload)
 UPTIME_CHECK = "UptimeRobot"
 REFUSED = "Webhook call without the right secret token"  # counted from the 403s of the access log instead
-# Normalized messages (see kind) that are expected: the hosting proxy answers 503 now and then (see bot._RetryingRequest).
+# Normalized messages (see kind) that are expected: the hosting proxy answers 503 or is too slow now and then (see
+# bot._RetryingRequest), and the web server writes to a connection the client has already closed.
 KNOWN = (
     'Update "N" caused error "httpx.ProxyError: N Service Unavailable"',
+    'Update "N" caused error "Timed out" in message',
     "Error in webhook: httpx.ProxyError: N Service Unavailable",
+    "OSError: write error",
 )
-# Slower than this is worth an alert: the reply to a 💩 takes under 1 s, a chart or a map a few seconds
-SLOW_MS = {"command": 15_000, "message": 5_000}
+# Lines of the web server error log that are expected, so they do not make an alert
+KNOWN_SERVER_ERRORS = ("OSError: write error",)
 KEEP = 30
 
 
@@ -91,7 +94,7 @@ def summarize(bot_lines, access_lines, since, until, seen=(), error_lines=(), se
     kinds = Counter()
     durations = defaultdict(list)
     chats, outcomes = Counter(), Counter()
-    exceptions, slow = [], []
+    exceptions = []
     failing = set()  # kinds of ERROR and CRITICAL lines: only these are worth an alert when repeated
     for line in bot_lines:
         m = RECORD.match(line)
@@ -103,8 +106,6 @@ def summarize(bot_lines, access_lines, since, until, seen=(), error_lines=(), se
             durations[command].append(ms)
             chats[chat] += 1
             outcomes[outcome] += 1
-            if ms > SLOW_MS["command" if command.startswith("/") else "message"]:
-                slow.append(f"{command} {seconds(ms)} alle {when:%d/%m %H:%M}")
         elif message.startswith("Telegram request failed"):
             retries += 1
         elif level in ("WARNING", "ERROR", "CRITICAL") and not message.startswith(REFUSED):
@@ -158,11 +159,10 @@ def summarize(bot_lines, access_lines, since, until, seen=(), error_lines=(), se
     new = [k for k in kinds if not k.startswith(KNOWN) and k not in seen]
     repeated = [k for k, n in kinds.items() if not k.startswith(KNOWN) and n >= 2 and k in failing and k not in new]
     lost = outcomes["lost"]
-    reasons = ([f"Risposte perse: {lost}"] if lost else []) \
-        + [f"Errore nuovo: {k[:200]}" for k in new[:10]] \
+    unknown_errors = [line for line in errors if not any(known in line for known in KNOWN_SERVER_ERRORS)]
+    reasons = [f"Errore nuovo: {k[:200]}" for k in new[:10]] \
         + [f"Errore ripetuto {kinds[k]} volte: {k[:200]}" for k in repeated[:10]] \
-        + [f"Update lento: {s}" for s in slow[:10]] \
-        + ([f"Righe nell'error log del server: {len(errors)}"] if errors else [])
+        + ([f"Righe nell'error log del server: {len(unknown_errors)}"] if unknown_errors else [])
 
     total = sum(chats.values())
     lines = [
