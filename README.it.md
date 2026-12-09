@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/francescoperrino/Caccometro/actions/workflows/tests.yml"><img src="https://github.com/francescoperrino/Caccometro/actions/workflows/tests.yml/badge.svg" alt="Test"></a>
   <a href="https://github.com/francescoperrino/Caccometro/releases/latest"><img src="https://img.shields.io/github/v/release/francescoperrino/Caccometro" alt="Ultima versione"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/francescoperrino/Caccometro" alt="Licenza MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/francescoperrino/Caccometro" alt="Licenza AGPL-3.0"></a>
 </p>
 
 <p align="center">
@@ -192,6 +192,8 @@ La documentazione tecnica è solo in inglese:
 
 ## Licenza
 
-Caccometro è rilasciato con licenza [MIT](LICENSE).
+Caccometro è rilasciato con licenza [GNU AGPL-3.0](LICENSE). Copyright (C) 2024-2026 Francesco Perrino.
+
+Se fai girare per altre persone una versione modificata del bot, la licenza ti chiede di offrire loro il codice sorgente della tua versione.
 
 Le mappe usano tile e dati di [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, disponibili con licenza Open Database License.
