@@ -31,7 +31,8 @@ def now_rome():
         datetime: the current Italian time.
     """
     return datetime.now(ROME_TZ).replace(tzinfo=None)
-
+# Italian weekday names, Monday first, written out like MONTH_NAMES
+WEEKDAY_NAMES = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica']
 
 # Fixed public holidays in Italy as (month, day): the local patron saints are not included
 HOLIDAYS = {(1, 1), (1, 6), (4, 25), (5, 1), (6, 2), (8, 15), (11, 1), (12, 8), (12, 25), (12, 26)}

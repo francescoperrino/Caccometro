@@ -7,7 +7,7 @@ import re
 
 from caccometro.analysis import GroupBoard, Leaders, Period, UserRecords
 from caccometro.config import DISPLAY_FORMAT
-from caccometro.i18n import month_name, tr
+from caccometro.i18n import month_name, tr, weekday_name
 from caccometro.trophies import STREAK_STEP
 
 
@@ -776,12 +776,13 @@ def poop_sentence(name, hour, count, day_kind="work"):
     return random.choice(_poop_pool(hour, count, day_kind)).format(name=name)
 
 
-def last_poop_sentence(name, days):
-    """A random sentence for /last_poop.
+def last_poop_sentence(name, days, last_day=None):
+    """A random sentence for /last_poop, with the day of the last 💩 on a second line from yesterday on.
 
     Args:
         name (str): the user's name.
         days (int): days since the last 💩 (0 is today); None for no data.
+        last_day (date): the day of the last 💩; None when it is not worth saying (today or no data).
 
     Returns:
         str: the sentence, starting with an emoji.
@@ -800,7 +801,11 @@ def last_poop_sentence(name, days):
     else:
         emoji, pool = "🚨", [tr("{name} non fa 💩 da {days} giorni: serve un intervento."),
                 tr("{name} non fa 💩 da {days} giorni?! Il bagno lo aspetta, ed è preoccupato.")]
-    return f"{emoji} " + random.choice(pool).format(name=name, days=days)
+    sentence = f"{emoji} " + random.choice(pool).format(name=name, days=days)
+    if last_day is None or not days:
+        return sentence
+    return sentence + "\n" + tr("📅 Ultima 💩: {weekday} {date}").format(
+        weekday=weekday_name(last_day.weekday()), date=last_day.strftime(DISPLAY_FORMAT))
 
 
 def day_count_sentence(name, day, count):

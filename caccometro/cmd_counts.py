@@ -1,5 +1,6 @@
 """/add_poop, /remove_poop, /day_count and /last_poop: the counts of one person."""
 import logging
+from datetime import timedelta
 
 from telegram import Update
 from telegram.ext import ContextTypes
@@ -134,4 +135,5 @@ async def last_poop_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     target, _ = found
     days = get_days_since_last_poop(target.user_id, update.message.chat_id)
-    await update.message.reply_text(last_poop_sentence(target.mention, days))
+    last_day = now_rome().date() - timedelta(days=days) if days else None  # today and no data have nothing to add
+    await update.message.reply_text(last_poop_sentence(target.mention, days, last_day))

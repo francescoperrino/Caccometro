@@ -5,7 +5,7 @@ A sentence missing from a dictionary stays in Italian. tests/test_i18n.py checks
 """
 from contextvars import ContextVar
 
-from caccometro.config import MONTH_NAMES
+from caccometro.config import MONTH_NAMES, WEEKDAY_NAMES
 
 LANGUAGES = {'it': 'italiano', 'en': 'English'}   # code -> name shown by /language
 DEFAULT_LANGUAGE = 'it'
@@ -49,6 +49,21 @@ MONTHS = {'en': ['', 'January', 'February', 'March', 'April', 'May', 'June',
                  'July', 'August', 'September', 'October', 'November', 'December']}
 
 
+WEEKDAYS = {'en': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']}
+
+
+def weekday_name(number):
+    """Name of a weekday in the language in use.
+
+    Args:
+        number (int): the weekday, 0 (Monday) to 6 (Sunday), like date.weekday().
+
+    Returns:
+        str: the name.
+    """
+    return WEEKDAYS.get(_language.get(), WEEKDAY_NAMES)[number]
+
+
 def month_name(number):
     """Name of a month in the language in use.
 
@@ -62,6 +77,8 @@ def month_name(number):
 
 
 EN = {
+    # /last_poop: the day of the last 💩
+    "📅 Ultima 💩: {weekday} {date}": "📅 Last 💩: {weekday} {date}",
     # /language
     "🌐 La lingua di questa chat è {name}. Per cambiarla: /lingua it oppure /lingua en.":
         "🌐 The language of this chat is {name}. To change it: /language en or /language it.",

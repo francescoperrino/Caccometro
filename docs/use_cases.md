@@ -1911,8 +1911,8 @@ sequenceDiagram
         arguments-->>cmd_counts: found
         cmd_counts->>database: get_days_since_last_poop(target.user_id, update.message.chat_id)
         database-->>cmd_counts: days
-        cmd_counts->>formatting: last_poop_sentence(target.mention, days)
-        cmd_counts->>telegram: reply_text(last_poop_sentence(target.mention, days))
+        cmd_counts->>formatting: last_poop_sentence(target.mention, days, last_day)
+        cmd_counts->>telegram: reply_text(last_poop_sentence(target.mention, da...)
     end
 ```
 
