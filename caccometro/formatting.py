@@ -687,22 +687,30 @@ def _poop_sentences():
                   tr("Il caffè ha fatto effetto, {name}!"),
                   tr("Sveglia, caffè, 💩: la routine di {name} non tradisce."),
                   tr("Buongiorno {name}, e buon alleggerimento!")],
-        "morning": [tr("{name} fa 💩 invece di lavorare: la scusa perfetta."),
-                    tr("Pausa strategica in bagno per {name}, telefono incluso."),
-                    tr("Mattinata produttiva per {name}: almeno qualcosa è uscito."),
-                    tr("{name} porta a termine un compito importante.")],
+        "morning": [tr("{name} porta a termine un compito importante.")],
         "lunch": [tr("Il pranzo è appena finito e {name} è già operativo."),
                   tr("{name} smaltisce il pranzo in tempo record."),
-                  tr("Digestione lampo per {name}!"),
-                  tr("Dopo pranzo il dovere chiama, e {name} risponde.")],
+                  tr("Digestione lampo per {name}!")],
         "afternoon": [tr("Pomeriggio di gloria per {name}."),
-                      tr("{name} approfitta della pausa pomeridiana: saggio."),
                       tr("Merenda smaltita? {name} sì."),
                       tr("{name} sopravvive al calo di metà pomeriggio con una 💩.")],
         "evening": [tr("{name} chiude la giornata in bellezza."),
                     tr("Dopo cena si smaltisce: ci pensa {name}."),
                     tr("Serata di relax per {name}, trono incluso."),
                     tr("{name} va a letto più leggero.")],
+        # the work jokes: only on working days
+        ("work", "morning"): [tr("{name} fa 💩 invece di lavorare: la scusa perfetta."),
+                              tr("Pausa strategica in bagno per {name}, telefono incluso."),
+                              tr("Mattinata produttiva per {name}: almeno qualcosa è uscito.")],
+        ("work", "lunch"): [tr("Dopo pranzo il dovere chiama, e {name} risponde.")],
+        ("work", "afternoon"): [tr("{name} approfitta della pausa pomeridiana: saggio.")],
+        # saturdays and sundays, and public holidays: nobody is working
+        ("weekend", None): [tr("{name} fa 💩 nel fine settimana: niente fretta, niente sveglia."),
+                            tr("Nessun ufficio da cui scappare oggi: {name} se la prende comoda."),
+                            tr("Giorno libero, trono occupato: {name} si gode il riposo.")],
+        ("holiday", None): [tr("{name} festeggia con una 💩: oggi non lavora nessuno."),
+                            tr("Giorno di festa, e anche il bagno fa la sua parte: bravo {name}."),
+                            tr("Festivo per tutti, tranne che per l'intestino di {name}.")],
         "any": [tr("Complimenti {name}!"),
                 tr("{name} ha fatto il suo dovere."),
                 tr("Un applauso per {name}, che non si tira indietro."),
@@ -725,15 +733,17 @@ def _poop_sentences():
     }
 
 
-def _poop_pool(hour, count):
-    """The sentences a 💩 can be answered with, by Italian hour and by count of the day.
+def _poop_pool(hour, count, day_kind="work"):
+    """The sentences a 💩 can be answered with, by Italian hour, by kind of day and by count of the day.
 
     The first and the 3rd or more 💩 of the day have their own sentences: those of their time slot when there are
     some, else the slot's ones with the generic ones and those of that count. The 2nd has the slot and the generic ones.
+    The work jokes are only added on working days; weekends and holidays have their own sentences.
 
     Args:
         hour (int): the Italian hour, 0 to 23.
         count (int): which 💩 of the day it is.
+        day_kind (str): "work", "weekend" or "holiday", from config.day_kind.
 
     Returns:
         list: the sentences, with a {name} to fill.
@@ -742,21 +752,23 @@ def _poop_pool(hour, count):
     kind = "first" if count == 1 else "third" if count >= 3 else None
     if (kind, slot) in sentences:
         return sentences[(kind, slot)]
-    return sentences[slot] + sentences["any"] + sentences.get((kind, None), [])
+    of_the_day = sentences.get(("work", slot), []) if day_kind == "work" else sentences[(day_kind, None)]
+    return sentences[slot] + of_the_day + sentences["any"] + sentences.get((kind, None), [])
 
 
-def poop_sentence(name, hour, count):
+def poop_sentence(name, hour, count, day_kind="work"):
     """A random sentence for a 💩.
 
     Args:
         name (str): the user's name.
         hour (int): the Italian hour the 💩 was sent.
         count (int): which 💩 of the day it is.
+        day_kind (str): "work", "weekend" or "holiday".
 
     Returns:
         str: the sentence.
     """
-    return random.choice(_poop_pool(hour, count)).format(name=name)
+    return random.choice(_poop_pool(hour, count, day_kind)).format(name=name)
 
 
 def last_poop_sentence(name, days):
