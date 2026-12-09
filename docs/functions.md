@@ -148,6 +148,7 @@ Configuration: environment variables, date formats and the Rome time zone.
 | --- | --- | --- |
 | `now_rome()` | Current date and time in Rome, without tzinfo (comparable with the naive datetimes used in the code). | `announce`, `arguments`, `charts`, `cmd_conquests`, `cmd_counts`, `cmd_leaderboards`, `cmd_records`, `database`, `messages`, `miniapp`, `webhook` |
 | `easter(year)` | Easter Sunday of a year (anonymous Gregorian algorithm). | only its own module |
+| `holiday_name(day)` | Which Italian public holiday a day is. | `messages` |
 | `is_holiday(day)` | Whether a day is an Italian public holiday. | only its own module |
 | `day_kind(day)` | The kind of an Italian day: public holidays win over weekends, and Saturday counts as a day off. | `messages` |
 | `period_bounds(time_period, date)` | Start and end date of a month or a year. | `cmd_leaderboards`, `database`, `miniapp` |
@@ -208,7 +209,7 @@ Text of the bot messages built from the results of analysis.py.
 | `format_group_trophies(trophies, names)` | The /trophies message of the whole group: how many trophies of each kind every winner has. | `cmd_records` |
 | `format_user_trophies(name, trophies, current_streak)` | The /trophies message of one user: every trophy, then how far the next streak trophy is. | `cmd_records` |
 | `format_new_period(today, month_winners, year_winners, names, season)` | The midnight message on the first day of a month: the 💩 of the month just ended and, on January 1st, of the year. | `announce` |
-| `poop_sentence(name, hour, count, day_kind)` | A random sentence for a 💩. | `messages` |
+| `poop_sentence(name, hour, count, day_kind, holiday)` | A random sentence for a 💩. | `messages` |
 | `last_poop_sentence(name, days, last_day)` | A random sentence for /last_poop, with the day of the last 💩 on a second line from yesterday on. | `cmd_counts` |
 | `day_count_sentence(name, day, count)` | A random sentence for /day_count. | `cmd_counts` |
 | `change_count_sentence(name, date, count, delta)` | A random sentence for /add_poop and /remove_poop. | `cmd_counts` |
