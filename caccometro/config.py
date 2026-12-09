@@ -1,7 +1,7 @@
 """Configuration: environment variables, date formats and the Rome time zone."""
 import calendar
 import os
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytz
@@ -31,6 +31,43 @@ def now_rome():
         datetime: the current Italian time.
     """
     return datetime.now(ROME_TZ).replace(tzinfo=None)
+
+
+# Fixed public holidays in Italy as (month, day): the local patron saints are not included
+HOLIDAYS = {(1, 1), (1, 6), (4, 25), (5, 1), (6, 2), (8, 15), (11, 1), (12, 8), (12, 25), (12, 26)}
+
+
+def easter(year):
+    """Easter Sunday of a year (anonymous Gregorian algorithm).
+
+    Args:
+        year (int): the year.
+
+    Returns:
+        date: the day of Easter.
+    """
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = divmod(b, 4)
+    g = (b - (b + 8) // 25 + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    m = (a + 11 * h + 22 * ((32 + 2 * e + 2 * i - h - k) % 7)) // 451
+    month, day = divmod(h + (32 + 2 * e + 2 * i - h - k) % 7 - 7 * m + 114, 31)
+    return date(year, month, day + 1)
+
+
+def day_kind(day):
+    """The kind of an Italian day: public holidays win over weekends, and Saturday counts as a day off.
+
+    Args:
+        day (date): the day.
+
+    Returns:
+        str: "holiday" (fixed holidays, Easter and Easter Monday), "weekend" (Saturday, Sunday) or "work".
+    """
+    if (day.month, day.day) in HOLIDAYS or day in (easter(day.year), easter(day.year) + timedelta(days=1)):
+        return "holiday"
+    return "weekend" if day.weekday() >= 5 else "work"
 
 
 def period_bounds(time_period, date):

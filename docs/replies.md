@@ -210,6 +210,12 @@ Every sentence the bot can send, in English and Italian, from `caccometro/i18n.p
 | The coffee kicked in, {name}! | Il caffè ha fatto effetto, {name}! |
 | Alarm, coffee, 💩: {name}'s routine never fails. | Sveglia, caffè, 💩: la routine di {name} non tradisce. |
 | Good morning {name}, and happy unloading! | Buongiorno {name}, e buon alleggerimento! |
+| {name} does 💩 on the weekend: no rush, no alarm clock. | {name} fa 💩 nel fine settimana: niente fretta, niente sveglia. |
+| No office to run away from today: {name} takes it easy. | Nessun ufficio da cui scappare oggi: {name} se la prende comoda. |
+| Day off, throne taken: {name} enjoys the rest. | Giorno libero, trono occupato: {name} si gode il riposo. |
+| {name} celebrates with a 💩: nobody works today. | {name} festeggia con una 💩: oggi non lavora nessuno. |
+| Holiday, and the bathroom does its part too: well done {name}. | Giorno di festa, e anche il bagno fa la sua parte: bravo {name}. |
+| A holiday for everyone, except for {name}'s bowels. | Festivo per tutti, tranne che per l'intestino di {name}. |
 | {name} does 💩 instead of working: the perfect excuse. | {name} fa 💩 invece di lavorare: la scusa perfetta. |
 | Strategic bathroom break for {name}, phone included. | Pausa strategica in bagno per {name}, telefono incluso. |
 | Productive morning for {name}: at least something got delivered. | Mattinata produttiva per {name}: almeno qualcosa è uscito. |

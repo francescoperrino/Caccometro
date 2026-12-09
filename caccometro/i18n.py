@@ -97,6 +97,18 @@ EN = {
         "Alarm, coffee, 💩: {name}'s routine never fails.",
     "Buongiorno {name}, e buon alleggerimento!":
         "Good morning {name}, and happy unloading!",
+    "{name} fa 💩 nel fine settimana: niente fretta, niente sveglia.":
+        "{name} does 💩 on the weekend: no rush, no alarm clock.",
+    "Nessun ufficio da cui scappare oggi: {name} se la prende comoda.":
+        "No office to run away from today: {name} takes it easy.",
+    "Giorno libero, trono occupato: {name} si gode il riposo.":
+        "Day off, throne taken: {name} enjoys the rest.",
+    "{name} festeggia con una 💩: oggi non lavora nessuno.":
+        "{name} celebrates with a 💩: nobody works today.",
+    "Giorno di festa, e anche il bagno fa la sua parte: bravo {name}.":
+        "Holiday, and the bathroom does its part too: well done {name}.",
+    "Festivo per tutti, tranne che per l'intestino di {name}.":
+        "A holiday for everyone, except for {name}'s bowels.",
     "{name} fa 💩 invece di lavorare: la scusa perfetta.":
         "{name} does 💩 instead of working: the perfect excuse.",
     "Pausa strategica in bagno per {name}, telefono incluso.":

@@ -1,10 +1,10 @@
 """Funny replies (#160): the sentence around the count depends on the Italian hour and on the count of the day."""
 import asyncio
-from datetime import datetime
+from datetime import date, datetime
 
 import pytz
 
-from caccometro import database, formatting, messages
+from caccometro import config, database, formatting, messages
 from caccometro.formatting import _poop_pool, poop_sentence
 from conftest import make_context, make_update
 
@@ -18,8 +18,27 @@ def test_the_time_slots_start_at_the_right_hour():
                      14: "lunch", 15: "afternoon", 18: "afternoon", 19: "evening", 23: "evening"}
 
 
+def test_easter_and_the_kind_of_day():
+    assert [config.easter(y) for y in (2024, 2025, 2026, 2027)] == [
+        date(2024, 3, 31), date(2025, 4, 20), date(2026, 4, 5), date(2027, 3, 28)]
+    kinds = {d: config.day_kind(d) for d in (date(2026, 12, 9), date(2026, 12, 12), date(2026, 12, 13),
+                                             date(2026, 12, 8), date(2026, 4, 6), date(2026, 4, 5), date(2026, 8, 15))}
+    assert kinds == {date(2026, 12, 9): "work", date(2026, 12, 12): "weekend", date(2026, 12, 13): "weekend",
+                     date(2026, 12, 8): "holiday", date(2026, 4, 6): "holiday", date(2026, 4, 5): "holiday",
+                     date(2026, 8, 15): "holiday"}
+
+
+def test_work_jokes_only_on_working_days():
+    work = {s for k, pool in SENTENCES.items() if k[0] == "work" for s in pool}
+    assert work and work <= set(_poop_pool(10, 2)) | set(_poop_pool(13, 2)) | set(_poop_pool(16, 2))
+    for kind in ("weekend", "holiday"):
+        for hour in (10, 13, 16):
+            assert not work & set(_poop_pool(hour, 2, kind))
+            assert set(SENTENCES[(kind, None)]) <= set(_poop_pool(hour, 2, kind))
+
+
 def test_the_second_poop_is_answered_by_the_slot_and_the_generic_sentences():
-    assert _poop_pool(13, 2) == SENTENCES["lunch"] + SENTENCES["any"]
+    assert _poop_pool(13, 2) == SENTENCES["lunch"] + SENTENCES[("work", "lunch")] + SENTENCES["any"]
 
 
 def test_the_first_and_the_third_poop_use_their_own_sentences_of_the_slot_when_there_are_some():
@@ -29,7 +48,8 @@ def test_the_first_and_the_third_poop_use_their_own_sentences_of_the_slot_when_t
 
 
 def test_otherwise_they_add_their_count_sentences_to_those_of_the_slot():
-    assert _poop_pool(10, 1) == SENTENCES["morning"] + SENTENCES["any"] + SENTENCES[("first", None)]
+    assert _poop_pool(10, 1) == (SENTENCES["morning"] + SENTENCES[("work", "morning")] + SENTENCES["any"]
+                                 + SENTENCES[("first", None)])
     assert _poop_pool(20, 3) == SENTENCES["evening"] + SENTENCES["any"] + SENTENCES[("third", None)]
 
 
