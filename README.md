@@ -137,7 +137,7 @@ The same charts in an Italian chat: [leaderboard](assets/screenshots/leaderboard
 - **Current state:** a streak is "in progress" if the last 💩 is from today or yesterday; the current break is the days since the last 💩. The 🔥 appears when you reach a record (from 2 up) or go past the record break.
 - **Forecast:** for the current month or year, the total so far plus, for each day left, the mean 💩 per day of the last 30 days.
 - **Trophies:** 🔥 one every 15 consecutive days with at least one 💩 (15, 30, 45, ...; a 47-day streak is worth 3 trophies), announced in the reply to the first 💩 of the day that completes them; 🏅 **💩 of the month** and 👑 **💩 of the year** to whoever did the most in a complete month or year (on a tie, to all of them). Trophies are computed from the counts, so `/add_poop` and `/remove_poop` update them. 🚩 **Season conqueror** (most conquests in a calendar quarter, stolen tiles included) and ⛰️ **season king** (most tiles held at the end of the quarter) come from the conquest history, with ties as above; the midnight announcement of the first day of a quarter names them, and `/conquests` shows the season in progress.
-- **Midnight announcement:** on the first day of every month, at midnight, the bot writes the 💩 of the month just ended in every chat; on January 1st also the 💩 of the year, with happy new year wishes.
+- **Midnight announcement:** on the first day of every month, at midnight, the bot writes the 💩 of the month just ended in every chat; on January 1st also the 💩 of the year, with happy new year wishes, and in every group with at least two people and 30 days with 💩 a picture of the year: total, podium, records and trophies.
 
 </details>
 

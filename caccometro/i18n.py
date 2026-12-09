@@ -464,6 +464,7 @@ EN = {
     "conquistatore ({n})": "conqueror ({n})",
     "re della stagione ({n})": "season king ({n})",
     "mese top: {n}": "best month: {n}",
+    "Il vostro {year} in una foto 💩": "Your {year} in one picture 💩",
 
     # Shared: charts
     "Classifica di {title}": "Leaderboard of {title}",

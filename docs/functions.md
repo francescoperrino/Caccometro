@@ -73,7 +73,7 @@ Charts of /leaderboard_* and /stats_*: one shared style, PNG bytes in memory.
 | `generate_rank_chart(rank, daily_counts, time_period, date, forecast)` | Ranking chart: a table of the counts, the medals and the cumulative counts of every user below it. | `cmd_leaderboards` |
 | `generate_statistics_chart(statistics, daily_counts, time_period, date)` | Statistics chart: a normal curve per user and a box plot of the daily counts below it. | `cmd_leaderboards` |
 | `generate_recap_image(recap, name)` | The picture of the recap to share: 1080x1350 (4:5, what Telegram shows whole). | `miniapp` |
-| `generate_group_recap_image(recap, names)` | The picture of the year of a group to send in the chat: 1080x1350 (4:5), the look of the personal recap. | none in the package |
+| `generate_group_recap_image(recap, names)` | The picture of the year of a group to send in the chat: 1080x1350 (4:5), the look of the personal recap. | `announce` |
 
 ## chat.py
 
@@ -161,7 +161,7 @@ Conquest game: after a 💩 a location conquers the h3 hexagon it falls in; most
 | `cell_of(lat, lon)` | The tile of a point. | `messages` |
 | `holdings(history)` | Replay the conquests in order and tell who holds what. | `cmd_conquests`, `maps`, `messages`, `miniapp`, `trophies` |
 | `visited(history, user_id)` | Count the different tiles a user has ever conquered. | `cmd_conquests` |
-| `mention_of(users, user_id)` | Name for messages of a user of the chat. | `cmd_conquests`, `maps`, `messages`, `miniapp` |
+| `mention_of(users, user_id)` | Name for messages of a user of the chat. | `announce`, `cmd_conquests`, `maps`, `messages`, `miniapp` |
 
 ## database.py
 
@@ -173,13 +173,13 @@ SQLite storage, one database file per chat: schema, migration from the legacy sc
 | `init_database(chat_id)` | Initialize (or migrate) the SQLite database of a chat if needed. | `cmd_settings` |
 | `get_language(chat_id)` | Language chosen for the chat with /language. | `announce`, `chat`, `messages`, `webhook` |
 | `set_language(chat_id, language)` | Store the language of the chat (the settings table is created by the first choice). | `cmd_settings` |
-| `get_users(chat_id)` | Every user known to the chat. | `cmd_conquests`, `cmd_leaderboards`, `messages`, `miniapp` |
+| `get_users(chat_id)` | Every user known to the chat. | `announce`, `cmd_conquests`, `cmd_leaderboards`, `messages`, `miniapp` |
 | `upsert_user(chat_id, user_id, username, display_name)` | Record the current username and display name of a user (writes only when something changed). | `chat` |
 | `find_user_by_username(chat_id, username)` | Find a known user by username, ignoring the case. | `arguments`, `cmd_settings` |
 | `get_count(user_id, date, chat_id)` | Count of 💩 of a user on a day. | `cmd_counts` |
 | `add_count(user_id, date, delta, chat_id, ts)` | Add or remove 💩 of a user on a day, in a single transaction. | `cmd_counts`, `messages` |
 | `get_daily_counts(chat_id, time_period, date)` | Counts of every user for every day of a month or a year. | `cmd_leaderboards` |
-| `get_daily_counts_between(chat_id, start_period, end_period)` | Like get_daily_counts, for any range of days. | `cmd_leaderboards`, `miniapp` |
+| `get_daily_counts_between(chat_id, start_period, end_period)` | Like get_daily_counts, for any range of days. | `announce`, `cmd_leaderboards`, `miniapp` |
 | `get_rank(chat_id, time_period, date)` | Total 💩 of every user in a month or a year, best first. | `cmd_leaderboards`, `miniapp` |
 | `get_record(user_id, chat_id)` | The counts of one user. | `cmd_records`, `messages` |
 | `get_all_user_rows(chat_id)` | The counts of every user of the chat, read with a single query. | `announce`, `cmd_leaderboards`, `cmd_records`, `webhook` |
@@ -306,7 +306,7 @@ Trophies: one every STREAK_STEP consecutive days with 💩, the 💩 of the mont
 | `season_results(history)` | The titles of every season with a conquest. | `announce`, `cmd_conquests`, `miniapp` |
 | `trophies_by_user(users_rows, today, history)` | The trophies of every user who has at least one. | `cmd_records`, `miniapp` |
 | `class GroupRecap` | The year of a group. | only its own module |
-| `group_recap(daily, history, year)` | The year in review of a group. | none in the package |
+| `group_recap(daily, history, year)` | The year in review of a group. | `announce` |
 
 ## webhook.py
 

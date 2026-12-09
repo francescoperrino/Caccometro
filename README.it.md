@@ -137,7 +137,7 @@ Gli stessi grafici in una chat inglese: [classifica](assets/screenshots/leaderbo
 - **Stato attuale:** una serie è "in corso" se l'ultima 💩 è di oggi o di ieri; la pausa attuale sono i giorni dall'ultima 💩. Il 🔥 compare quando si raggiunge un record (dal 2 in su) o si supera il record di pausa.
 - **Previsione:** per il mese o l'anno in corso, il totale finora più, per ogni giorno che manca, la media di 💩 al giorno degli ultimi 30 giorni.
 - **Trofei:** 🔥 uno ogni 15 giorni consecutivi con almeno una 💩 (15, 30, 45, ...; una serie di 47 giorni vale 3 trofei), annunciato nella risposta alla prima 💩 del giorno che li completa; 🏅 **💩 del mese** e 👑 **💩 dell'anno** a chi ne ha fatte di più in un mese o in un anno completo (a parità, a tutti). I trofei sono calcolati dai conteggi, quindi `/aggiungi_cacca` e `/togli_cacca` li aggiornano. 🚩 **Conquistatore della stagione** (più conquiste in un trimestre, anche quelle rubate) e ⛰️ **re della stagione** (più zone tenute a fine trimestre) vengono dallo storico delle conquiste, con i pareggi come sopra; l'annuncio di mezzanotte del primo giorno del trimestre li nomina e `/conquiste` mostra la stagione in corso.
-- **Annuncio di mezzanotte:** il primo giorno di ogni mese, a mezzanotte, il bot scrive in ogni chat la 💩 del mese appena finito; il 1° gennaio anche la 💩 dell'anno, con gli auguri di buon anno.
+- **Annuncio di mezzanotte:** il primo giorno di ogni mese, a mezzanotte, il bot scrive in ogni chat la 💩 del mese appena finito; il 1° gennaio anche la 💩 dell'anno, con gli auguri di buon anno, e in ogni gruppo con almeno due persone e 30 giorni con 💩 un'immagine dell'anno: totale, podio, record e trofei.
 
 </details>
 

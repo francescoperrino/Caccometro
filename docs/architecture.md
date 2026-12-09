@@ -178,7 +178,7 @@ caccometro/           the bot, as a Python package
   conquest.py         conquest game: h3 tiles, 15 minute window, ownership and king of the hill (pure functions)
   trophies.py         trophies: 15-day streaks, 💩 of the month and of the year, conquest seasons (pure functions)
   formatting.py       texts of /records, /trophies and the midnight announcement
-  announce.py         midnight announcement of the 💩 of the month (scheduled task)
+  announce.py         midnight announcement of the 💩 of the month and, on 1 January, the picture of the year of the groups (scheduled task)
   charts.py           ranking and statistics charts (PNG in memory)
   maps.py             conquest maps over OpenStreetMap tiles (JPEG in memory, tile cache in tile_cache/)
   miniapp.py          Mini App: signed initData, membership checks, direct link, data of the map, seasons, records and periods
@@ -275,11 +275,13 @@ flowchart TD
     __main__ -->|"1"| bot
     analysis -->|"1"| model
     announce -->|"1"| bot
-    announce -->|"1"| chat
-    announce -->|"4"| database
+    announce -->|"1"| charts
+    announce -->|"2"| chat
+    announce -->|"1"| conquest
+    announce -->|"6"| database
     announce -->|"1"| formatting
     announce -->|"1"| miniapp
-    announce -->|"4"| trophies
+    announce -->|"5"| trophies
     arguments -->|"1"| chat
     arguments -->|"1"| database
     bot -->|"1"| cmd_conquests

@@ -6,7 +6,7 @@ from caccometro.analysis import Period
 from caccometro.formatting import format_group_trophies, format_new_period, format_user_trophies
 from caccometro.trophies import (SeasonResult, UserTrophies, Winners, monthly_winners, new_streak_trophy, season_results,
                                  _streak_runs, trophies_by_user, yearly_winners)
-from conftest import make_context, make_update, run
+from conftest import make_context, make_update, run, uid
 
 
 def days_from(start, n, count=1):
@@ -401,3 +401,90 @@ def test_group_recap_counts_seasons_of_the_year_only():
     recap = group_recap(_daily(rows), history, 2026)
     assert recap.conqueror == (2, [2])   # the season of 2025 does not count
     assert recap.king is not None and recap.king[0] >= 1
+
+
+# ---------------------------------------------------------------- the picture of the year in the announcement (#234)
+
+def _busy_year(seed):
+    """Two people with 💩 on the first 40 days of 2026.
+
+    Args:
+        seed (callable): the fixture that registers users and counts.
+    """
+    seed({"mario": {d: 2 for d, _ in days_from("2026-01-01", 40)}, "luigi": {d: 1 for d, _ in days_from("2026-01-01", 40)}})
+
+
+def test_the_picture_of_the_year_is_for_groups_with_enough_to_celebrate_on_the_first_of_january(seed, chat_id):
+    _busy_year(seed)
+    assert announce._group_card(chat_id, date(2027, 1, 1)).startswith(b"\x89PNG")
+    assert announce._group_card(chat_id, date(2026, 12, 1)) is None   # only in January
+
+
+def test_a_small_group_gets_no_picture(seed, chat_id):
+    seed({"mario": {d: 1 for d, _ in days_from("2026-01-01", 40)}})   # one person: no picture
+    assert announce._group_card(chat_id, date(2027, 1, 1)) is None
+    seed({"luigi": {"2026-02-01": 1}})                                  # two people and 40 days: enough
+    assert announce._group_card(chat_id, date(2027, 1, 1)) is not None
+    assert announce._group_card(chat_id, date(2028, 1, 1)) is None      # nothing in 2027
+
+
+def test_the_picture_is_not_for_a_private_chat(seed):
+    chat = 71587721
+    for name in ("mario", "luigi"):
+        database.upsert_user(chat, uid(name), name, name.capitalize())
+        for day, _ in days_from("2026-01-01", 40):
+            database.add_count(uid(name), day, 1, chat)
+    assert announce._group_card(chat, date(2027, 1, 1)) is None
+
+
+def test_the_picture_follows_the_text(seed, chat_id, monkeypatch):
+    _busy_year(seed)
+    sent = []
+
+    class FakeBot:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def send_message(self, chat, text, parse_mode=None, reply_markup=None):
+            sent.append("text")
+
+        async def send_photo(self, chat, photo, caption=None, read_timeout=None):
+            sent.append(("photo", caption))
+
+    monkeypatch.setattr(announce, "application", type("App", (), {"bot": FakeBot()})())
+    run(announce._announce(date(2027, 1, 1)))
+    assert sent == ["text", ("photo", "Il vostro 2026 in una foto 💩")]
+
+
+def test_the_text_goes_out_even_when_the_picture_fails(seed, chat_id, monkeypatch):
+    _busy_year(seed)
+    sent = []
+
+    class FakeBot:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def send_message(self, chat, text, parse_mode=None, reply_markup=None):
+            sent.append("text")
+
+        async def send_photo(self, *args, **kwargs):
+            raise RuntimeError("503")
+
+    monkeypatch.setattr(announce, "application", type("App", (), {"bot": FakeBot()})())
+    run(announce._announce(date(2027, 1, 1)))
+    assert sent == ["text"]
+
+
+def test_dry_run_saves_the_picture(seed, chat_id, capsys, monkeypatch, tmp_path):
+    _busy_year(seed)
+    monkeypatch.setattr(announce, "PROJECT_DIR", tmp_path)
+    monkeypatch.setattr(announce, "application", None)
+    announce.main(["--date", "2027-01-01", "--dry-run"])
+    assert (tmp_path / "samples" / f"group_recap_{chat_id}.png").read_bytes().startswith(b"\x89PNG")
+    assert "picture of the year saved" in capsys.readouterr().out

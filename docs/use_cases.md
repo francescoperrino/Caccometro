@@ -3469,21 +3469,25 @@ flowchart LR
     chat("<b>chat.py</b>")
     conquest("<b>conquest.py</b>")
     formatting("<b>formatting.py</b>")
+    charts("<b>charts.py</b>")
     miniapp("<b>miniapp.py</b>")
     task -->|"1.#nbsp;main"| announce
-    announce -->|"2.#nbsp;get_language<br/>3.#nbsp;get_all_user_rows<br/>11.#nbsp;get_timed_conquests"| database
-    database -.->|"4.#nbsp;(rows_by_user, users)"| announce
-    announce -->|"5.#nbsp;monthly_winners<br/>7.#nbsp;yearly_winners<br/>9.#nbsp;season_of<br/>12.#nbsp;season_results"| trophies
-    trophies -->|"6.#nbsp;parse_counts"| analysis
+    announce -->|"2, 23, 31.#nbsp;get_language<br/>3.#nbsp;get_all_user_rows<br/>11, 17.#nbsp;get_timed_conquests<br/>15.#nbsp;get_daily_counts_between<br/>24.#nbsp;get_users"| database
+    database -.->|"4.#nbsp;(rows_by_user, users)<br/>16.#nbsp;daily<br/>25.#nbsp;users"| announce
+    announce -->|"5.#nbsp;monthly_winners<br/>7.#nbsp;yearly_winners<br/>9.#nbsp;season_of<br/>12.#nbsp;season_results<br/>18.#nbsp;group_recap"| trophies
+    trophies -->|"6, 19.#nbsp;parse_counts<br/>21.#nbsp;consecutive_runs"| analysis
     announce -->|"8.#nbsp;escape_md"| chat
-    trophies -.->|"10.#nbsp;key"| announce
+    trophies -.->|"10.#nbsp;key<br/>22.#nbsp;recap"| announce
     trophies -->|"13.#nbsp;holdings"| conquest
     announce -->|"14.#nbsp;format_new_period"| formatting
-    announce -->|"15, 16.#nbsp;direct_link"| miniapp
-    announce -->|"17.#nbsp;send_message"| telegram
+    analysis -.->|"20.#nbsp;counts"| trophies
+    announce -->|"26.#nbsp;mention_of"| conquest
+    announce -->|"27.#nbsp;generate_group_recap_image"| charts
+    announce -->|"28, 29.#nbsp;direct_link"| miniapp
+    announce -->|"30.#nbsp;send_message"| telegram
     classDef step fill:#fffaf3,stroke:#eadccb,stroke-width:2px,color:#3b2a1e
     classDef person fill:#5c4f42,stroke:#5c4f42,color:#fffaf3
-    class announce,database,trophies,analysis,chat,conquest,formatting,miniapp step
+    class announce,database,trophies,analysis,chat,conquest,formatting,charts,miniapp step
     class task,telegram person
 ```
 
@@ -3530,6 +3534,7 @@ sequenceDiagram
     participant chat as chat.py
     participant conquest as conquest.py
     participant formatting as formatting.py
+    participant charts as charts.py
     participant miniapp as miniapp.py
     rect rgb(255, 250, 243)
         task->>announce: main(argv)
@@ -3554,15 +3559,35 @@ sequenceDiagram
                 end
             end
             announce->>formatting: format_new_period(today, month, year, names, season)
-            opt text is not None
+            announce->>database: get_daily_counts_between(chat_id, date(year - 1, 1, 1).isoform...)
+            database-->>announce: daily
+            announce->>database: get_timed_conquests(chat_id)
+            announce->>trophies: group_recap(daily, database.get_timed_conquests(c...)
+            loop for (user_id, user_rows) in rows.items()
+                trophies->>analysis: parse_counts(user_rows)
+                analysis-->>trophies: counts
+                trophies->>analysis: consecutive_runs(sorted(counts), counts)
+            end
+            trophies-->>announce: recap
+            announce->>database: get_language(chat_id)
+            announce->>database: get_users(chat_id)
+            database-->>announce: users
+            announce->>conquest: mention_of(users, user_id)
+            announce->>charts: generate_group_recap_image(recap, {user_id: mention_of(users, us...)
+            opt text is not None or card is not None
                 announce->>miniapp: direct_link(BOT_USERNAME, chat_id, 'recap')
                 opt today.month == 1
                     announce->>miniapp: direct_link(BOT_USERNAME, chat_id, 'year')
                 end
             end
         end
-        loop for (chat_id, text, button) in messages
-            announce->>telegram: send_message(chat_id, text, parse_mode='Markdown',...)
+        loop for (chat_id, text, button, card) in ...
+            opt text is not None
+                announce->>telegram: send_message(chat_id, text, parse_mode='Markdown',...)
+            end
+            opt card
+                announce->>database: get_language(chat_id)
+            end
         end
     end
 ```
@@ -3583,6 +3608,15 @@ sequenceDiagram
   - `conquest.holdings`
 - `database.get_timed_conquests`
 - `formatting.format_new_period`
+- `database.get_daily_counts_between`
+- `trophies.group_recap`
+  - `trophies.monthly_winners` (see above)
+  - `analysis.parse_counts` (see above)
+  - `analysis.consecutive_runs`
+  - `trophies.season_results` (see above)
+- `database.get_users`
+- `charts.generate_group_recap_image`
+- `conquest.mention_of`
 - `miniapp.direct_link`
 
 </details>

@@ -365,6 +365,7 @@ Every sentence the bot can send, in English and Italian, from `caccometro/i18n.p
 | conqueror ({n}) | conquistatore ({n}) |
 | season king ({n}) | re della stagione ({n}) |
 | best month: {n} | mese top: {n} |
+| Your {year} in one picture 💩 | Il vostro {year} in una foto 💩 |
 
 ## Shared: charts
 

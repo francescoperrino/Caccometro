@@ -1,6 +1,6 @@
 """Midnight announcement of the 💩 of the month in every chat.
 
-On January 1st also of the year, on the first day of a quarter also of the season.
+On January 1st also of the year, with the picture of the year of every group (#234); on the first day of a quarter also of the season.
 
 Run by a daily scheduled task on the hosting, from the folder that holds `db/`:
     python3.10 -m caccometro.announce
@@ -8,7 +8,7 @@ The task starts at 22:00 UTC, which is 23:00 (winter) or 00:00 (summer) in Italy
 until midnight when it is close, then posts only if the new day is the first of a month.
 
 Options: --date YYYY-MM-DD to announce as if that day had just begun (no waiting),
---dry-run to print the messages instead of sending them.
+--dry-run to print the messages instead of sending them (the pictures are saved in samples/).
 """
 import argparse
 import asyncio
@@ -20,13 +20,14 @@ from datetime import date, datetime, timedelta
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
-from caccometro import database, i18n, miniapp
+from caccometro import charts, database, i18n, miniapp
 from caccometro.bot import application
-from caccometro.chat import escape_md
-from caccometro.config import BOT_USERNAME, now_rome
+from caccometro.chat import PHOTO_READ_TIMEOUT, escape_md
+from caccometro.conquest import mention_of
+from caccometro.config import BOT_USERNAME, PROJECT_DIR, now_rome
 from caccometro.formatting import format_new_period
 from caccometro.i18n import tr
-from caccometro.trophies import monthly_winners, season_of, season_results, yearly_winners
+from caccometro.trophies import group_recap, monthly_winners, season_of, season_results, yearly_winners
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +71,28 @@ def _announcement(chat_id, today: date):
 
 
 
+def _group_card(chat_id, today: date):
+    """The picture of the year of a group, for the announcement of the 1st of January.
+
+    Args:
+        chat_id (int): the Telegram chat.
+        today (date): the first day of a month.
+
+    Returns:
+        bytes: the PNG image; None outside January, in a private chat, or when the group has too little to celebrate.
+    """
+    if today.month != 1 or chat_id > 0:
+        return None
+    year = today.year - 1
+    daily = database.get_daily_counts_between(chat_id, date(year - 1, 1, 1).isoformat(), date(year, 12, 31).isoformat())
+    recap = group_recap(daily, database.get_timed_conquests(chat_id), year)
+    if recap is None:
+        return None
+    i18n.use(database.get_language(chat_id))
+    users = database.get_users(chat_id)
+    return charts.generate_group_recap_image(recap, {user_id: mention_of(users, user_id) for user_id in daily})
+
+
 def _recap_button(chat_id, today):
     """The buttons under the announcement of a new month.
 
@@ -98,25 +121,39 @@ async def _announce(today: date, dry_run=False):
     messages = []
     for chat_id in _chat_ids():
         try:
-            text = _announcement(chat_id, today)
+            text, card = _announcement(chat_id, today), _group_card(chat_id, today)
         except Exception:
             logger.exception(f"Announcement for chat {chat_id} failed")
             continue
-        if text is not None:
-            messages.append((chat_id, text, _recap_button(chat_id, today)))
+        if text is not None or card is not None:
+            messages.append((chat_id, text, _recap_button(chat_id, today), card))
     if dry_run:
-        for chat_id, text, _ in messages:
+        for chat_id, text, _, card in messages:
             print(f"--- {chat_id}\n{text}\n")
+            if card:
+                path = PROJECT_DIR / 'samples' / f'group_recap_{chat_id}.png'
+                path.parent.mkdir(exist_ok=True)
+                path.write_bytes(card)
+                print(f"(picture of the year saved in {path})\n")
         return
-    sent = 0
+    sent, pictures = 0, 0
     async with application.bot:
-        for chat_id, text, button in messages:
+        for chat_id, text, button, card in messages:
             try:
-                await application.bot.send_message(chat_id, text, parse_mode='Markdown', reply_markup=button)
-                sent += 1
+                if text is not None:
+                    await application.bot.send_message(chat_id, text, parse_mode='Markdown', reply_markup=button)
+                    sent += 1
             except Exception:
                 logger.exception(f"Announcement for chat {chat_id} failed")
-    logger.info(f"Announcement of {today}: sent to {sent} of {len(messages)} chat(s)")
+            if card:   # after the text, and apart: a lost picture must not undo the announcement
+                try:
+                    i18n.use(database.get_language(chat_id))
+                    await application.bot.send_photo(chat_id, card, caption=tr("Il vostro {year} in una foto 💩").format(year=today.year - 1),
+                                                     read_timeout=PHOTO_READ_TIMEOUT)
+                    pictures += 1
+                except Exception:
+                    logger.exception(f"Picture of the year for chat {chat_id} failed")
+    logger.info(f"Announcement of {today}: sent to {sent} of {len(messages)} chat(s), {pictures} picture(s) of the year")
 
 
 def _wait_for_midnight(now: datetime):
