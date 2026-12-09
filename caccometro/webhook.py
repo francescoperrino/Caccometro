@@ -172,20 +172,26 @@ async def api_recap():
 
     GET gives it to the Mini App, which shows it on its last screen; POST sends the same picture in the chat (the
     group, or the private chat with the bot), and POST with to=link gives a short-lived link to it for the download
-    of Telegram.
+    of Telegram. With group=1 it is the picture of the year of the group: it cannot be sent from here.
     """
     chat_id, user_id, error = await _member_chat()
     if error:
         return error
-    recap = miniapp.recap_data(chat_id, user_id, now_rome().date(), yearly=request.args.get('year') == '1')
+    group = request.args.get('group') == '1'
+    if group:
+        recap = miniapp.group_recap_data(chat_id, now_rome().date())
+    else:
+        recap = miniapp.recap_data(chat_id, user_id, now_rome().date(), yearly=request.args.get('year') == '1')
     if recap is None:
         return Response('not found', status=404)
     i18n.use(database.get_language(chat_id))
     if request.method == 'GET':
         return Response(miniapp.recap_image(chat_id, user_id, recap), mimetype='image/png')
     if request.args.get('to') == 'link':
-        name = miniapp.recap_link(chat_id, user_id, recap.month is None, BOT_TOKEN)
+        name = miniapp.recap_link(chat_id, user_id, 2 if group else int(recap.month is None), BOT_TOKEN)
         return {'url': f"https://{request.host}/api/recap/{name}.png"}
+    if group:   # the announcement sends it to the group on the 1st of January: nobody sends it again from here
+        return Response('the picture of the group is sent by the announcement', status=400)
     if time.time() - _shared.get(user_id, 0) < SHARE_SECONDS:
         return Response('too many requests', status=429)
     _shared[user_id] = time.time()
@@ -213,7 +219,8 @@ def recap_download(name):
         signed = miniapp.recap_of_link(name, BOT_TOKEN)
     except ValueError:
         signed = None
-    recap = signed and miniapp.recap_data(signed[0], signed[1], now_rome().date(), yearly=signed[2])
+    recap = signed and (miniapp.group_recap_data(signed[0], now_rome().date()) if signed[2] == 2
+                        else miniapp.recap_data(signed[0], signed[1], now_rome().date(), yearly=signed[2] == 1))
     if not recap:
         return Response('not found', status=404)
     i18n.use(database.get_language(signed[0]))

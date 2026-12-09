@@ -263,11 +263,16 @@
   .story .body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
   .story .kicker { font-size: 20px; font-weight: 700; opacity: .92; }
   .story .huge { font-size: 112px; font-weight: 800; line-height: .95; letter-spacing: -3px; }
-  .story .mid { font-size: 40px; font-weight: 800; line-height: 1.05; }
+  .story .mid { font-size: 40px; font-weight: 800; line-height: 1.05; overflow-wrap: anywhere; }
   .story .line { font-size: 20px; font-weight: 700; line-height: 1.35; }
   .story .emo { font-size: 68px; }
   .story .pill { align-self: flex-start; background: rgba(255, 250, 243, .2); border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 16px; }
   .story .gap { height: 20px; }
+  .story .gpodium { display: flex; align-items: flex-end; gap: 8px; margin-top: 18px; }
+  .story .gpodium > div { flex: 1; min-width: 0; text-align: center; }
+  .story .gpodium b { display: block; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+  .story .gpodium small { display: block; margin-bottom: 6px; font-size: 16px; font-weight: 700; }
+  .story .gpodium span { display: grid; place-items: center; border-radius: 12px 12px 0 0; color: #2b1f14; font-size: 34px; font-weight: 800; }
   .story .hintbar { text-align: center; font-size: 13px; opacity: .8; font-weight: 700; }
   .story .picture { display: grid; place-items: center; width: min(100%, calc((100vh - 320px) * .8)); aspect-ratio: 4 / 5; align-self: center;
                     overflow: hidden; font-size: 28px; font-weight: 800; }
@@ -343,6 +348,31 @@ const EN = {
   'Nel gruppo {name} è': 'In the group {name} is',
   'su {total}, a {gap} 💩 da {other}.': 'of {total}, {gap} 💩 behind {other}.',
   'su {total}: nessuno ha fatto di più!': 'of {total}: nobody made more!',
+  'L’anno del gruppo': 'The group’s year',
+  'Nel {year} il gruppo ha fatto': 'In {year} the group made',
+  '{people} persone, {value} al giorno, su {days} giorni.': '{people} people, {value} a day, over {days} days.',
+  'sul {year}': 'vs {year}',
+  'Il podio del {year}': 'The podium of {year}',
+  'Il gruppo al massimo': 'The group at its best',
+  'Il giorno top del gruppo': 'The best day of the group',
+  'Il mese top': 'The best month',
+  'I record delle persone': 'Records of the people',
+  'Più mesi vinti': 'Most months won',
+  'Conquistatore della stagione': 'Season conqueror',
+  'Re della stagione': 'Season king',
+  'La serie più lunga dell’anno': 'The longest streak of the year',
+  'Il record in un giorno': 'The record in one day',
+  '{a} e {b}': '{a} and {b}',
+  '{n} persone': '{n} people',
+  'mese': 'month',
+  'mesi': 'months',
+  'stagione': 'season',
+  'stagioni': 'seasons',
+  '{n} {unit} su {of}.': '{n} {unit} of {of}.',
+  'Le conquiste': 'Conquests',
+  '{days} di fila, dal {start} al {end}.': '{days} in a row, from {start} to {end}.',
+  'il {date}': 'on {date}',
+  'in un giorno': 'in one day',
   'Rispetto a {month}': 'Compared with {month}',
   '💩 in più ({n} a {month}).': 'more 💩 ({n} in {month}).',
   '💩 in meno ({n} a {month}).': 'fewer 💩 ({n} in {month}).',
@@ -1583,12 +1613,12 @@ function showApp(chatId, data, openOn) {
    * @param {Object} [r] The recap; the open one by default.
    * @returns {string} The title.
    */
-  const recapTitle = (r = recap) => yearly(r) ? fill('Il tuo {year}', { year: r.year }) : fill('Il tuo mese di {month}', { month: monthWord(r.year, r.month) });
+  const recapTitle = (r = recap) => r.group ? tr('L’anno del gruppo') : yearly(r) ? fill('Il tuo {year}', { year: r.year }) : fill('Il tuo mese di {month}', { month: monthWord(r.year, r.month) });
   /**
    * The address of the picture of the open recap.
    * @returns {string} The address.
    */
-  const recapUrl = () => '/api/recap?chat=' + encodeURIComponent(chatId) + (yearly() ? '&year=1' : '');
+  const recapUrl = () => '/api/recap?chat=' + encodeURIComponent(chatId) + (recap.group ? '&group=1' : yearly() ? '&year=1' : '');
   let screen = 0;
   const pictures = new Map();  // recap -> the URL of its picture, drawn by the server
 
@@ -1610,7 +1640,7 @@ function showApp(chatId, data, openOn) {
    */
   function recapCard() {
     return recaps.map(r => el('button', { className: 'recapcard' + (yearly(r) ? ' year' : ''), onclick: () => openRecap(0, r) },
-      el('span', { className: 'big', ariaHidden: 'true' }, yearly(r) ? '🎉' : '✨'),
+      el('span', { className: 'big', ariaHidden: 'true' }, r.group ? '👥' : yearly(r) ? '🎉' : '✨'),
       el('span', {}, el('b', {}, recapTitle(r)), el('small', {}, fill('{n} 💩 · tocca per vederlo', { n: r.total }))),
       el('span', { className: 'go', ariaHidden: 'true' }, '›')));
   }
@@ -1620,6 +1650,7 @@ function showApp(chatId, data, openOn) {
    * @returns {Node[][]} The content of each screen.
    */
   function recapScreens() {
+    if (recap.group) return groupScreens();
     const r = recap, month = yearly() ? String(r.year) : monthWord(r.year, r.month);
     const before = yearly() ? String(r.year - 1) : r.month === 1 ? monthWord(r.year - 1, 12) : monthWord(r.year, r.month - 1);
     const delta = r.total - r.previous_total;
@@ -1657,6 +1688,54 @@ function showApp(chatId, data, openOn) {
     const second = canShareFiles ? [button('sharemore', 'share', 'Condividi', saveOrShare)]
       : tg.isVersionAtLeast?.('8.0') ? [button('sharemore', 'download', 'Salva sul telefono', saveOrShare)] : [];
     screens.push([picture, button('share', 'telegram', inGroup ? 'Manda nel gruppo' : 'Manda in chat', shareHere), ...second, note]);
+    return screens;
+  }
+
+  /**
+   * The screens of the year of the group (#234): the total, the podium, the best day and month, the records, the conquests, the picture.
+   * @returns {Node[][]} The content of each screen.
+   */
+  function groupScreens() {
+    const r = recap, div = (className, ...children) => el('div', { className }, ...children);
+    const people = ids => ids.length > 2 ? fill('{n} persone', { n: ids.length })
+      : ids.length === 2 ? fill('{a} e {b}', { a: plainName(ids[0]), b: plainName(ids[1]) }) : plainName(ids[0]);
+    const delta = r.previous_total === null ? null : r.total - r.previous_total;
+    const [dayIso, dayTotal] = r.best_day, [month, monthTotal] = r.best_month;
+    const [streakDays, runs] = r.streak, [recordCount, recordHolders] = r.day_record;
+    const single = list => list.length === 1;
+    const titled = (icon, title, who, detail) => [div('kicker', `${icon} ${tr(title)}`), div('mid', who), div('line', detail), div('gap')];
+    const steps = [[2, 110], [1, 150], [3, 76]].filter(([place]) => r.podium.some(p => p[0] === place));
+    const colours = { 1: '#f2c94c', 2: '#cfd6df', 3: '#d9925b' };
+    const screens = [
+      [div('kicker', fill('Nel {year} il gruppo ha fatto', { year: r.year })), div('huge', String(r.total)), div('mid', '💩'),
+        div('line', fill('{people} persone, {value} al giorno, su {days} giorni.', { people: r.people, value: number(r.per_day, 1), days: Math.round(r.total / r.per_day) })),
+        ...(delta === null ? [] : [div('pill', `${delta > 0 ? '▲ +' + delta : delta < 0 ? '▼ −' + -delta : '= 0'} ${fill('sul {year}', { year: r.year - 1 })}`)])],
+      [div('kicker', fill('Il podio del {year}', { year: r.year })),
+        div('gpodium', ...steps.map(([place, height]) => {
+          const [, ids, total] = r.podium.find(p => p[0] === place);
+          return div('', el('b', {}, people(ids)), el('small', {}, `${total} 💩`), el('span', { style: `height: ${height}px; background: ${colours[place]}` }, String(place)));
+        }))],
+      [div('emo', '🏆'), div('kicker', tr('Il giorno top del gruppo')), div('mid', longDate(dayIso)), div('line', fill('con {n} 💩.', { n: dayTotal })),
+        div('gap'), div('emo', '📅'), div('kicker', tr('Il mese top')), div('mid', monthWord(r.year, month)), div('line', fill('con {n} 💩.', { n: monthTotal }))],
+      [div('kicker', tr('I record delle persone')), div('gap'),
+        ...(r.months_won ? titled('👑', 'Più mesi vinti', people(r.months_won[1]), fill('{n} {unit} su {of}.', { n: r.months_won[0], unit: tr(r.months_won[0] === 1 ? 'mese' : 'mesi'), of: 12 })) : []),
+        ...titled('🔥', 'La serie più lunga dell’anno', people(runs.map(x => x[0])),
+          single(runs) ? fill('{days} di fila, dal {start} al {end}.', { days: days(streakDays), start: shortDate(runs[0][1].start), end: shortDate(runs[0][1].end) }) : `${days(streakDays)} ${tr('di fila')}.`),
+        ...titled('💩', 'Il record in un giorno', people(recordHolders.map(x => x[0])),
+          fill('{n} 💩 {when}.', { n: recordCount, when: single(recordHolders) ? fill('il {date}', { date: longDate(recordHolders[0][1]) }) : tr('in un giorno') }))],
+    ];
+    if (r.conqueror || r.king)
+      screens.push([div('kicker', tr('Le conquiste')), div('gap'),
+        ...(r.conqueror ? titled('🚩', 'Conquistatore della stagione', people(r.conqueror[1]), fill('{n} {unit} su {of}.', { n: r.conqueror[0], unit: tr(r.conqueror[0] === 1 ? 'stagione' : 'stagioni'), of: 4 })) : []),
+        ...(r.king ? titled('⛰️', 'Re della stagione', people(r.king[1]), fill('{n} {unit} su {of}.', { n: r.king[0], unit: tr(r.king[0] === 1 ? 'stagione' : 'stagioni'), of: 4 })) : [])]);
+    // the picture is the very one the announcement sent to the group: here it is only saved or shared elsewhere
+    const pictureUrl = pictures.get(recap);
+    const picture = el('div', { className: 'picture' }, ...(pictureUrl ? [el('img', { src: pictureUrl, alt: recapTitle() })] : ['…']));
+    if (!pictures.has(recap)) loadPicture(recap);
+    const note = div('sharenote', '');
+    const second = canShareFiles ? [el('button', { className: 'sharemore', onclick: event => { event.stopPropagation(); saveOrShare(note); } }, icon('share'), tr('Condividi'))]
+      : tg.isVersionAtLeast?.('8.0') ? [el('button', { className: 'sharemore', onclick: event => { event.stopPropagation(); saveOrShare(note); } }, icon('download'), tr('Salva sul telefono'))] : [];
+    screens.push([picture, ...second, note]);
     return screens;
   }
 
@@ -1726,7 +1805,7 @@ function showApp(chatId, data, openOn) {
     story.style.backgroundPosition = `${100 * screen / Math.max(1, screens.length - 1)}% 50%`;
     story.replaceChildren(
       el('div', { className: 'progress', ariaHidden: 'true' }, ...screens.map((_, i) => el('i', { className: i <= screen ? 'done' : '' }))),
-      el('div', { className: 'top' }, el('span', {}, '✨ ', tr(yearly() ? 'Il tuo anno' : 'Il tuo mese'), ' · ', yearly() ? String(recap.year) : monthText(recap.year, recap.month)),
+      el('div', { className: 'top' }, el('span', {}, recap.group ? '👥 ' : '✨ ', recap.group ? tr('L’anno del gruppo') : tr(yearly() ? 'Il tuo anno' : 'Il tuo mese'), ' · ', yearly() ? String(recap.year) : monthText(recap.year, recap.month)),
         el('button', { ariaLabel: tr('Chiudi'), onclick: event => { event.stopPropagation(); closeRecap(); } }, '✕')),
       el('div', { className: 'body', ariaLive: 'polite' }, ...body),
       ...(screen < screens.length - 1 ? [el('div', { className: 'hintbar' }, tr('tocca per andare avanti'))] : []));
@@ -1741,7 +1820,7 @@ function showApp(chatId, data, openOn) {
     recap = which;
     screen = at;
     story.hidden = false;
-    story.ariaLabel = tr(yearly() ? 'Il tuo anno' : 'Il tuo mese');
+    story.ariaLabel = recapTitle();
     if (!pictures.has(recap)) loadPicture(recap);  // ready by the last screen
     tg.disableVerticalSwipes?.();  // a swipe down closes the recap, not the Mini App
     tg.BackButton?.show();
@@ -1780,7 +1859,7 @@ function showApp(chatId, data, openOn) {
   mapPicker.append(...mapControls());
   drawTrophies();
   // '_recap' opens the month, '_year' the year (#195)
-  const opening = recaps.find(r => openOn === (yearly(r) ? 'year' : 'recap'));
+  const opening = recaps.find(r => openOn === (r.group ? 'group' : yearly(r) ? 'year' : 'recap'));
   go(opening ? 'rank' : 'map');
   drawPeriod();
   if (opening) openRecap(0, opening);

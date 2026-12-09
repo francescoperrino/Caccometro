@@ -230,3 +230,91 @@ def test_on_the_first_of_january_the_announcement_opens_the_year_too():
 
 def test_direct_link_drops_the_at_of_the_username():
     assert miniapp.direct_link("@caccometro_bot", -1001, "recap") == "https://t.me/caccometro_bot/app?startapp=-1001_recap"
+
+
+# ---------------------------------------------------------------- the picture of the year of a group (#234)
+
+@pytest.mark.parametrize("language, conquests, previous", [("it", True, True), ("en", False, False)])
+def test_the_group_picture_is_a_png_of_4_by_5(language, conquests, previous):
+    from datetime import timedelta
+    from caccometro import i18n
+    from caccometro.trophies import group_recap
+    i18n.use(language)
+    start = date(2025, 7, 1) if previous else date(2026, 1, 1)  # the year before, and the year
+    days = [(start + timedelta(days=n)).isoformat() for n in range(365 if previous else 200)]
+    daily = {1: {d: 2 for d in days}, 2: {d: 1 for d in days}, 3: {d: 1 for d in days}, 4: {"2026-03-01": 9}}
+    stamp = int(datetime(2026, 5, 1, 12).timestamp())
+    recap = group_recap(daily, [(1, stamp, "a"), (2, stamp + 1, "b")] if conquests else [], 2026)
+    assert (recap.conqueror is not None) == conquests and (recap.previous_total is not None) == previous
+    png = charts.generate_group_recap_image(recap, {1: "Mario", 2: "A very long name indeed", 3: "Giulia", 4: "Anna"})
+    assert png.startswith(b"\x89PNG") and int.from_bytes(png[16:20], "big") == 1080 and int.from_bytes(png[20:24], "big") == 1350
+
+
+def test_the_group_picture_handles_ties_and_a_podium_of_two():
+    from caccometro.trophies import group_recap
+    daily = {1: {f"2026-01-{n:02d}": 1 for n in range(1, 32)}, 2: {f"2026-01-{n:02d}": 1 for n in range(1, 32)}}
+    recap = group_recap(daily, [], 2026)
+    assert [(place, ids) for place, ids, _ in recap.podium] == [(1, [1, 2])]
+    assert [t[1] for t in charts._group_tiles(recap, {1: "Mario", 2: "Giulia"})][:2] == ["Mario e Giulia", "Mario e Giulia"]
+    assert charts.generate_group_recap_image(recap, {1: "Mario", 2: "Giulia"}).startswith(b"\x89PNG")
+
+
+def test_holders_of_a_title():
+    names = {1: "Mario", 2: "Giulia", 3: "Anna", 4: "Luca"}
+    assert charts._holders([1], names) == "Mario"
+    assert charts._holders([1, 2], names) == "Mario e Giulia"
+    assert charts._holders([1, 2, 3], names) == "3 persone"
+    assert charts._holders([1], {1: "A" * 30}) == "A" * 13 + "…"
+
+
+# ---------------------------------------------------------------- the year of the group in the Mini App (#234)
+
+@pytest.fixture
+def january(telegram, monkeypatch):
+    """A group with two people and 40 days of 2026, on the 2nd of January 2027.
+
+    Args:
+        telegram (dict): the fixture of the API.
+        monkeypatch (pytest.MonkeyPatch): pytest's fixture.
+    """
+    monkeypatch.setattr(webhook, "now_rome", lambda: datetime(2027, 1, 2, 9, tzinfo=ROME_TZ))
+    database.upsert_user(CHAT_ID, 2, "luigi", "Luigi")
+    for n in range(1, 41):
+        day = date(2026, 1, 1).toordinal() + n - 1
+        for user in (USER_ID, 2):
+            database.add_count(user, date.fromordinal(day).isoformat(), 1, CHAT_ID)
+
+
+def test_the_recaps_of_january_include_the_year_of_the_group_in_a_group_only(january):
+    recaps = call("get", f"/api/chat?chat={CHAT_ID}").get_json()["recaps"]
+    group = [r for r in recaps if r.get("group")]
+    assert len(group) == 1 and group[0]["month"] is None and group[0]["year"] == 2026 and group[0]["people"] == 2
+    assert group[0]["podium"][0][0] == 1 and group[0]["best_day"][1] == 2
+    database.add_count(USER_ID, "2026-12-30", 1, USER_ID)   # the private chat with the bot
+    assert not [r for r in call("get", f"/api/chat?chat={USER_ID}").get_json()["recaps"] if r.get("group")]
+
+
+def test_the_year_of_the_group_shows_only_in_the_days_of_the_year_recap(january, monkeypatch):
+    monkeypatch.setattr(webhook, "now_rome", lambda: datetime(2027, 1, 15, 9, tzinfo=ROME_TZ))
+    assert not [r for r in call("get", f"/api/chat?chat={CHAT_ID}").get_json()["recaps"] if r.get("group")]
+    assert call("get", f"/api/recap?chat={CHAT_ID}&group=1").status_code == 404
+
+
+def test_the_picture_of_the_group_is_shown_and_downloaded_but_never_sent_from_the_page(january):
+    response = call("get", f"/api/recap?chat={CHAT_ID}&group=1")
+    assert response.mimetype == "image/png" and response.data.startswith(b"\x89PNG")
+    assert call("post", f"/api/recap?chat={CHAT_ID}&group=1").status_code == 400
+    url = call("post", f"/api/recap?chat={CHAT_ID}&group=1&to=link").get_json()["url"]
+    download = webhook.app.test_client().get("/" + url.split("/", 3)[3])
+    assert download.status_code == 200 and download.data.startswith(b"\x89PNG")
+
+
+def test_the_link_of_a_recap_remembers_which_one_it_is_for():
+    for kind in (0, 1, 2):
+        assert miniapp.recap_of_link(miniapp.recap_link(CHAT_ID, USER_ID, kind, webhook.BOT_TOKEN), webhook.BOT_TOKEN) == (CHAT_ID, USER_ID, kind)
+
+
+def test_the_announcement_of_a_group_with_a_year_to_celebrate_has_its_own_button():
+    rows = announce._recap_button(CHAT_ID, date(2027, 1, 1), group=True).inline_keyboard
+    assert [len(row) for row in rows] == [1, 2] and rows[0][0].url.endswith(f"/app?startapp={CHAT_ID}_group")
+    assert len(announce._recap_button(CHAT_ID, date(2027, 1, 1)).inline_keyboard) == 1

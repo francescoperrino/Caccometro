@@ -210,3 +210,110 @@ def trophies_by_user(users_rows, today: date, history=()):
         if any(trophies):
             result[user_id] = trophies
     return result
+
+
+GROUP_RECAP_MIN_PEOPLE = 2   # a group year in review needs at least two people...
+GROUP_RECAP_MIN_DAYS = 30    # ...and at least thirty days with 💩 (#234)
+
+
+class GroupRecap(NamedTuple):
+    """The year of a group.
+
+    Attributes:
+        year (int): the year.
+        total (int): the 💩 of the group.
+        people (int): how many people had 💩 in the year.
+        per_day (float): 💩 per day of the year.
+        previous_total (int): 💩 of the year before; None when the group has no data for it.
+        podium (list): [(place, user_ids, total)] for the three highest totals; a tie shares the place (1, 1, 2).
+        best_day (tuple): (date, total) of the day with the most 💩 of the group, the earliest of ties.
+        best_month (tuple): (month 1-12, total), the earliest of ties.
+        months_won (tuple): (months, user_ids) of whoever won the most months of the year; None if nobody did.
+        streak (tuple): (days, [(user_id, Period)]) of the longest runs inside the year.
+        day_record (tuple): (count, [(user_id, date)]) of the most 💩 of a person in one day, earliest day of each person.
+        conqueror (tuple): (seasons, user_ids) of whoever was season conqueror most often; None without conquests.
+        king (tuple): (seasons, user_ids) of whoever ended most seasons as king; None without conquests.
+    """
+    year: int
+    total: int
+    people: int
+    per_day: float
+    previous_total: Optional[int]
+    podium: list
+    best_day: tuple
+    best_month: tuple
+    months_won: Optional[tuple]
+    streak: tuple
+    day_record: tuple
+    conqueror: Optional[tuple]
+    king: Optional[tuple]
+
+
+def _most(counts):
+    """Who has the highest count.
+
+    Args:
+        counts (dict): {user_id: n}.
+
+    Returns:
+        tuple: (n, sorted user IDs with it); None when empty.
+    """
+    if not counts:
+        return None
+    top = max(counts.values())
+    return top, sorted(user_id for user_id, n in counts.items() if n == top)
+
+
+def group_recap(daily, history, year) -> Optional[GroupRecap]:
+    """The year in review of a group.
+
+    Args:
+        daily (dict): {user_id: {'YYYY-MM-DD': count}} of the year and of the one before.
+        history (list): conquests [(user_id, ts, cell)] of the chat.
+        year (int): the year, completed.
+
+    Returns:
+        GroupRecap: None under GROUP_RECAP_MIN_PEOPLE people or GROUP_RECAP_MIN_DAYS days with 💩.
+    """
+    start, end = date(year, 1, 1).isoformat(), date(year, 12, 31).isoformat()
+    rows = {u: sorted((d, c) for d, c in days.items() if start <= d <= end and c > 0) for u, days in daily.items()}
+    rows = {u: r for u, r in rows.items() if r}
+    by_day, by_month, totals = {}, {}, {}
+    for user_id, user_rows in rows.items():
+        totals[user_id] = sum(c for _, c in user_rows)
+        for day, count in user_rows:
+            by_day[day] = by_day.get(day, 0) + count
+            by_month[int(day[5:7])] = by_month.get(int(day[5:7]), 0) + count
+    if len(rows) < GROUP_RECAP_MIN_PEOPLE or len(by_day) < GROUP_RECAP_MIN_DAYS:
+        return None
+    total = sum(totals.values())
+    previous = sum(c for days in daily.values() for d, c in days.items() if d < start and d >= date(year - 1, 1, 1).isoformat())
+    podium = []
+    for place, value in enumerate(sorted(set(totals.values()), reverse=True)[:3], 1):
+        podium.append((place, sorted(u for u, t in totals.items() if t == value), value))
+    best_day = min(by_day.items(), key=lambda item: (-item[1], item[0]))
+    best_month = min(by_month.items(), key=lambda item: (-item[1], item[0]))
+    months = {}
+    for winners in monthly_winners(rows, date(year + 1, 1, 1)).values():
+        for user_id in winners.user_ids:
+            months[user_id] = months.get(user_id, 0) + 1
+    runs = {}
+    records = {}
+    for user_id, user_rows in rows.items():
+        counts = parse_counts(user_rows)
+        runs[user_id] = max(consecutive_runs(sorted(counts), counts), key=lambda r: (r.days, -r.start.toordinal()))
+        records[user_id] = min(counts.items(), key=lambda item: (-item[1], item[0]))
+    longest = max(run.days for run in runs.values())
+    top_count = max(count for _, count in records.values())
+    conqueror, king = {}, {}
+    for (season_year, _), result in season_results(history).items():
+        if season_year == year:
+            for user_id in result.conquerors:
+                conqueror[user_id] = conqueror.get(user_id, 0) + 1
+            king[result.king] = king.get(result.king, 0) + 1
+    return GroupRecap(
+        year, total, len(rows), total / ((date(year, 12, 31) - date(year, 1, 1)).days + 1), previous or None, podium,
+        (date.fromisoformat(best_day[0]), best_day[1]), best_month, _most(months),
+        (longest, sorted(((u, Period(r.start, r.end)) for u, r in runs.items() if r.days == longest), key=lambda x: (x[1].start, x[0]))),
+        (top_count, sorted(((u, d) for u, (d, c) in records.items() if c == top_count), key=lambda x: (x[1], x[0]))),
+        _most(conqueror), _most(king))

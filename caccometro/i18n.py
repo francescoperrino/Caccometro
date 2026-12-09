@@ -450,6 +450,23 @@ EN = {
     "giorno di fila": "day streak",
     "giorni di fila": "day streak",
 
+    # Group: the picture of the year of the group (#234)
+    "Il vostro {year}": "Your {year}",
+    "{people} persone · {per_day} al giorno": "{people} people · {per_day} per day",
+    "{n} persone": "{n} people",
+    "{a} e {b}": "{a} and {b}",
+    "{n} mesi vinti": "{n} months won",
+    "1 mese vinto": "1 month won",
+    "{n} giorni di fila": "{n} days in a row",
+    "in un giorno": "in one day",
+    "record: {n} {when}": "record: {n} {when}",
+    "giorno top: {day} {month}": "best day: {month} {day}",
+    "conquistatore ({n})": "conqueror ({n})",
+    "re della stagione ({n})": "season king ({n})",
+    "mese top: {n}": "best month: {n}",
+    "Il vostro {year} in una foto 💩": "Your {year} in one picture 💩",
+    "🎉 L'anno del gruppo": "🎉 The group's year",
+
     # Shared: charts
     "Classifica di {title}": "Leaderboard of {title}",
     "Classifica del {title}": "Leaderboard of {title}",

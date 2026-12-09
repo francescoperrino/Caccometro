@@ -73,6 +73,7 @@ Charts of /leaderboard_* and /stats_*: one shared style, PNG bytes in memory.
 | `generate_rank_chart(rank, daily_counts, time_period, date, forecast)` | Ranking chart: a table of the counts, the medals and the cumulative counts of every user below it. | `cmd_leaderboards` |
 | `generate_statistics_chart(statistics, daily_counts, time_period, date)` | Statistics chart: a normal curve per user and a box plot of the daily counts below it. | `cmd_leaderboards` |
 | `generate_recap_image(recap, name)` | The picture of the recap to share: 1080x1350 (4:5, what Telegram shows whole). | `miniapp` |
+| `generate_group_recap_image(recap, names)` | The picture of the year of a group to send in the chat: 1080x1350 (4:5), the look of the personal recap. | `miniapp` |
 
 ## chat.py
 
@@ -184,7 +185,7 @@ SQLite storage, one database file per chat: schema, migration from the legacy sc
 | `get_all_user_rows(chat_id)` | The counts of every user of the chat, read with a single query. | `announce`, `cmd_leaderboards`, `cmd_records`, `webhook` |
 | `get_days_since_last_poop(user_id, chat_id)` | Days since the last 💩 of a user. | `cmd_counts` |
 | `conquer(chat_id, user_id, ts, lat, lon, cell, window)` | Conquer a tile if the latest timed 💩 of the user came shortly before and has no conquest yet. | `messages` |
-| `get_timed_conquests(chat_id)` | Every conquest of the chat, with its time, for the seasons. | `announce`, `cmd_conquests`, `cmd_records`, `webhook` |
+| `get_timed_conquests(chat_id)` | Every conquest of the chat, with its time, for the seasons. | `announce`, `cmd_conquests`, `cmd_records`, `miniapp`, `webhook` |
 | `list_legacy_users(chat_id)` | The legacy usernames not yet linked to a user. | `chat`, `cmd_settings` |
 | `count_legacy_orphans(chat_id)` | Count the legacy rows without a username: they cannot be linked to anybody by name. | `cmd_settings` |
 | `link_legacy_username(chat_id, legacy_username, user_id)` | Move the legacy history of a username to a user ID, ignoring the case. | `cmd_settings` |
@@ -273,10 +274,11 @@ Mini App: who opened it (signed initData), which chats they may see, the data of
 | `records_data(rows_by_user, today, timed)` | Records of the group and of each person, and everyone's trophies: what /records and /trophies show. | `webhook` |
 | `period_data(chat_id, time_period, period, today)` | Leaderboard with the forecast and statistics of a month or a year, like the commands. | `webhook` |
 | `recap_data(chat_id, user_id, today, yearly)` | The recap of one person. | `webhook` |
-| `recaps(chat_id, user_id, today)` | The recaps to show today, the year first: none, one, or in early January the year and December. | `webhook` |
-| `recap_link(chat_id, user_id, yearly, token, now)` | The name of a short-lived link to a recap picture, for the download of Telegram, which sends no initData. | `webhook` |
+| `group_recap_data(chat_id, today)` | The year of a group, in the days of January the personal year recap shows (#234). | `announce`, `webhook` |
+| `recaps(chat_id, user_id, today)` | The recaps to show today, the year first: none, one, or in early January the year, the year of the group and December. | `webhook` |
+| `recap_link(chat_id, user_id, kind, token, now)` | The name of a short-lived link to a recap picture, for the download of Telegram, which sends no initData. | `webhook` |
 | `recap_of_link(name, token, now)` | The recap a link was made for. | `webhook` |
-| `recap_image(chat_id, user_id, recap)` | The recap as the PNG to share, with the names the chat knows. | `webhook` |
+| `recap_image(chat_id, user_id, recap)` | The recap as the PNG to share, with the names the chat knows. | `announce`, `webhook` |
 
 ## model.py
 
@@ -304,6 +306,8 @@ Trophies: one every STREAK_STEP consecutive days with 💩, the 💩 of the mont
 | `season_of(day)` | The season of a day. | `announce`, `cmd_conquests`, `miniapp` |
 | `season_results(history)` | The titles of every season with a conquest. | `announce`, `cmd_conquests`, `miniapp` |
 | `trophies_by_user(users_rows, today, history)` | The trophies of every user who has at least one. | `cmd_records`, `miniapp` |
+| `class GroupRecap` | The year of a group. | only its own module |
+| `group_recap(daily, history, year)` | The year in review of a group. | `miniapp` |
 
 ## webhook.py
 

@@ -6,7 +6,7 @@ from caccometro.analysis import Period
 from caccometro.formatting import format_group_trophies, format_new_period, format_user_trophies
 from caccometro.trophies import (SeasonResult, UserTrophies, Winners, monthly_winners, new_streak_trophy, season_results,
                                  _streak_runs, trophies_by_user, yearly_winners)
-from conftest import make_context, make_update, run
+from conftest import make_context, make_update, run, uid
 
 
 def days_from(start, n, count=1):
@@ -336,3 +336,181 @@ def test_announcement_on_the_first_day_of_a_quarter_includes_the_season(seed, ch
     conn.close()
     assert "Stagione luglio–settembre 2026 finita" in announce._announcement(chat_id, date(2026, 10, 1))
     assert "Stagione" not in (announce._announcement(chat_id, date(2026, 11, 1)) or "")
+
+
+# ---------------------------------------------------------------- the year of a group (#234)
+
+def _daily(rows):
+    """Stored rows as the dictionary group_recap reads.
+
+    Args:
+        rows (dict): {user_id: [(date, count)]}.
+
+    Returns:
+        dict: {user_id: {date: count}}.
+    """
+    return {user_id: dict(user_rows) for user_id, user_rows in rows.items()}
+
+
+def test_group_recap_needs_two_people_and_thirty_days():
+    from caccometro.trophies import group_recap
+    assert group_recap(_daily({1: days_from("2026-01-01", 40)}), [], 2026) is None            # one person
+    assert group_recap(_daily({1: days_from("2026-01-01", 20), 2: days_from("2026-02-01", 5)}), [], 2026) is None  # 25 days
+    assert group_recap(_daily({1: days_from("2026-01-01", 20), 2: days_from("2026-02-01", 10)}), [], 2026) is not None
+
+
+def test_group_recap_facts():
+    from caccometro.trophies import group_recap
+    rows = {1: days_from("2026-01-01", 40, 2) + [("2026-03-05", 7)] + [("2025-12-31", 3)],   # 7 on 5 March
+            2: days_from("2026-01-01", 40, 1),
+            3: days_from("2026-06-01", 10, 1)}
+    recap = group_recap(_daily(rows), [], 2026)
+    assert recap.total == 87 + 40 + 10
+    assert recap.people == 3
+    assert recap.previous_total == 3
+    assert [(place, ids) for place, ids, _ in recap.podium] == [(1, [1]), (2, [2]), (3, [3])]
+    assert recap.best_day == (date(2026, 3, 5), 7)
+    assert recap.day_record == (7, [(1, date(2026, 3, 5))])
+    assert recap.months_won == (3, [1])
+    assert recap.conqueror is None and recap.king is None
+
+
+def test_group_recap_ties_share_a_step_and_the_earliest_day_wins():
+    from caccometro.trophies import group_recap
+    rows = {1: days_from("2026-01-01", 30, 1), 2: days_from("2026-01-01", 30, 1), 3: days_from("2026-02-01", 3, 1)}
+    recap = group_recap(_daily(rows), [], 2026)
+    assert recap.podium == [(1, [1, 2], 30), (2, [3], 3)]
+    assert recap.best_day[0] == date(2026, 1, 1)
+    assert recap.best_month == (1, 60)
+    assert recap.streak[0] == 30 and [u for u, _ in recap.streak[1]] == [1, 2]
+
+
+def test_group_recap_streak_is_cut_at_new_year_and_previous_year_is_none_without_data():
+    from caccometro.trophies import group_recap
+    rows = {1: days_from("2025-12-01", 62), 2: days_from("2026-01-10", 30)}
+    recap = group_recap(_daily(rows), [], 2026)
+    assert recap.streak[0] == 31 and recap.streak[1][0][1].start == date(2026, 1, 1)
+    assert group_recap(_daily({1: days_from("2026-01-01", 30), 2: days_from("2026-01-01", 30)}), [], 2026).previous_total is None
+
+
+def test_group_recap_counts_seasons_of_the_year_only():
+    from caccometro.trophies import group_recap
+    stamp = lambda y, m: int(datetime(y, m, 15, 12, tzinfo=timezone.utc).timestamp())
+    history = [(1, stamp(2025, 11), "a"), (2, stamp(2026, 2), "b"), (2, stamp(2026, 5), "c"), (1, stamp(2026, 8), "d")]
+    rows = {1: days_from("2026-01-01", 30), 2: days_from("2026-01-01", 30)}
+    recap = group_recap(_daily(rows), history, 2026)
+    assert recap.conqueror == (2, [2])   # the season of 2025 does not count
+    assert recap.king is not None and recap.king[0] >= 1
+
+
+# ---------------------------------------------------------------- the picture of the year in the announcement (#234)
+
+def _busy_year(seed):
+    """Two people with 💩 on the first 40 days of 2026.
+
+    Args:
+        seed (callable): the fixture that registers users and counts.
+    """
+    seed({"mario": {d: 2 for d, _ in days_from("2026-01-01", 40)}, "luigi": {d: 1 for d, _ in days_from("2026-01-01", 40)}})
+
+
+def test_the_picture_of_the_year_is_for_groups_with_enough_to_celebrate_on_the_first_of_january(seed, chat_id):
+    _busy_year(seed)
+    assert announce._group_card(chat_id, date(2027, 1, 1)).startswith(b"\x89PNG")
+    assert announce._group_card(chat_id, date(2026, 12, 1)) is None   # only in January
+
+
+def test_a_small_group_gets_no_picture(seed, chat_id):
+    seed({"mario": {d: 1 for d, _ in days_from("2026-01-01", 40)}})   # one person: no picture
+    assert announce._group_card(chat_id, date(2027, 1, 1)) is None
+    seed({"luigi": {"2026-02-01": 1}})                                  # two people and 40 days: enough
+    assert announce._group_card(chat_id, date(2027, 1, 1)) is not None
+    assert announce._group_card(chat_id, date(2028, 1, 1)) is None      # nothing in 2027
+
+
+def test_the_picture_is_not_for_a_private_chat(seed):
+    chat = 71587721
+    for name in ("mario", "luigi"):
+        database.upsert_user(chat, uid(name), name, name.capitalize())
+        for day, _ in days_from("2026-01-01", 40):
+            database.add_count(uid(name), day, 1, chat)
+    assert announce._group_card(chat, date(2027, 1, 1)) is None
+
+
+def test_the_picture_follows_the_text(seed, chat_id, monkeypatch):
+    _busy_year(seed)
+    sent = []
+
+    class FakeBot:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def send_message(self, chat, text, parse_mode=None, reply_markup=None):
+            sent.append("text")
+
+        async def send_photo(self, chat, photo, caption=None, read_timeout=None):
+            sent.append(("photo", caption))
+
+    monkeypatch.setattr(announce, "application", type("App", (), {"bot": FakeBot()})())
+    run(announce._announce(date(2027, 1, 1)))
+    assert sent == ["text", ("photo", "Il vostro 2026 in una foto 💩")]
+
+
+def test_the_text_goes_out_even_when_the_picture_fails(seed, chat_id, monkeypatch):
+    _busy_year(seed)
+    sent = []
+
+    class FakeBot:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def send_message(self, chat, text, parse_mode=None, reply_markup=None):
+            sent.append("text")
+
+        async def send_photo(self, *args, **kwargs):
+            raise RuntimeError("503")
+
+    monkeypatch.setattr(announce, "application", type("App", (), {"bot": FakeBot()})())
+    run(announce._announce(date(2027, 1, 1)))
+    assert sent == ["text"]
+
+
+def test_dry_run_saves_the_picture(seed, chat_id, capsys, monkeypatch, tmp_path):
+    _busy_year(seed)
+    monkeypatch.setattr(announce, "PROJECT_DIR", tmp_path)
+    monkeypatch.setattr(announce, "application", None)
+    announce.main(["--date", "2027-01-01", "--dry-run"])
+    assert (tmp_path / "samples" / f"group_recap_{chat_id}.png").read_bytes().startswith(b"\x89PNG")
+    assert "picture of the year saved" in capsys.readouterr().out
+
+
+def test_a_picture_that_cannot_be_drawn_does_not_silence_the_text(seed, chat_id, monkeypatch):
+    _busy_year(seed)
+    sent = []
+
+    class FakeBot:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def send_message(self, chat, text, parse_mode=None, reply_markup=None):
+            sent.append("text")
+
+    monkeypatch.setattr(announce, "application", type("App", (), {"bot": FakeBot()})())
+    monkeypatch.setattr(announce, "_group_card", lambda chat, today: 1 / 0)
+    run(announce._announce(date(2027, 1, 1)))
+    assert sent == ["text"]
+
+
+def test_the_picture_names_a_user_the_chat_does_not_know_by_the_id(seed, chat_id):
+    _busy_year(seed)
+    database.add_count(4242, "2026-03-01", 99, chat_id)   # counted, never registered: the podium names it by the ID
+    assert announce._group_card(chat_id, date(2027, 1, 1)).startswith(b"\x89PNG")
