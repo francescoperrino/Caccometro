@@ -336,3 +336,68 @@ def test_announcement_on_the_first_day_of_a_quarter_includes_the_season(seed, ch
     conn.close()
     assert "Stagione luglio–settembre 2026 finita" in announce._announcement(chat_id, date(2026, 10, 1))
     assert "Stagione" not in (announce._announcement(chat_id, date(2026, 11, 1)) or "")
+
+
+# ---------------------------------------------------------------- the year of a group (#234)
+
+def _daily(rows):
+    """Stored rows as the dictionary group_recap reads.
+
+    Args:
+        rows (dict): {user_id: [(date, count)]}.
+
+    Returns:
+        dict: {user_id: {date: count}}.
+    """
+    return {user_id: dict(user_rows) for user_id, user_rows in rows.items()}
+
+
+def test_group_recap_needs_two_people_and_thirty_days():
+    from caccometro.trophies import group_recap
+    assert group_recap(_daily({1: days_from("2026-01-01", 40)}), [], 2026) is None            # one person
+    assert group_recap(_daily({1: days_from("2026-01-01", 20), 2: days_from("2026-02-01", 5)}), [], 2026) is None  # 25 days
+    assert group_recap(_daily({1: days_from("2026-01-01", 20), 2: days_from("2026-02-01", 10)}), [], 2026) is not None
+
+
+def test_group_recap_facts():
+    from caccometro.trophies import group_recap
+    rows = {1: days_from("2026-01-01", 40, 2) + [("2026-03-05", 7)] + [("2025-12-31", 3)],   # 7 on 5 March
+            2: days_from("2026-01-01", 40, 1),
+            3: days_from("2026-06-01", 10, 1)}
+    recap = group_recap(_daily(rows), [], 2026)
+    assert recap.total == 87 + 40 + 10
+    assert recap.people == 3
+    assert recap.previous_total == 3
+    assert [(place, ids) for place, ids, _ in recap.podium] == [(1, [1]), (2, [2]), (3, [3])]
+    assert recap.best_day == (date(2026, 3, 5), 7)
+    assert recap.day_record == (7, [(1, date(2026, 3, 5))])
+    assert recap.months_won == (3, [1])
+    assert recap.conqueror is None and recap.king is None
+
+
+def test_group_recap_ties_share_a_step_and_the_earliest_day_wins():
+    from caccometro.trophies import group_recap
+    rows = {1: days_from("2026-01-01", 30, 1), 2: days_from("2026-01-01", 30, 1), 3: days_from("2026-02-01", 3, 1)}
+    recap = group_recap(_daily(rows), [], 2026)
+    assert recap.podium == [(1, [1, 2], 30), (2, [3], 3)]
+    assert recap.best_day[0] == date(2026, 1, 1)
+    assert recap.best_month == (1, 60)
+    assert recap.streak[0] == 30 and [u for u, _ in recap.streak[1]] == [1, 2]
+
+
+def test_group_recap_streak_is_cut_at_new_year_and_previous_year_is_none_without_data():
+    from caccometro.trophies import group_recap
+    rows = {1: days_from("2025-12-01", 62), 2: days_from("2026-01-10", 30)}
+    recap = group_recap(_daily(rows), [], 2026)
+    assert recap.streak[0] == 31 and recap.streak[1][0][1].start == date(2026, 1, 1)
+    assert group_recap(_daily({1: days_from("2026-01-01", 30), 2: days_from("2026-01-01", 30)}), [], 2026).previous_total is None
+
+
+def test_group_recap_counts_seasons_of_the_year_only():
+    from caccometro.trophies import group_recap
+    stamp = lambda y, m: int(datetime(y, m, 15, 12, tzinfo=timezone.utc).timestamp())
+    history = [(1, stamp(2025, 11), "a"), (2, stamp(2026, 2), "b"), (2, stamp(2026, 5), "c"), (1, stamp(2026, 8), "d")]
+    rows = {1: days_from("2026-01-01", 30), 2: days_from("2026-01-01", 30)}
+    recap = group_recap(_daily(rows), history, 2026)
+    assert recap.conqueror == (2, [2])   # the season of 2025 does not count
+    assert recap.king is not None and recap.king[0] >= 1

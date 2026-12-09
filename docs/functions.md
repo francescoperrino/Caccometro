@@ -304,6 +304,8 @@ Trophies: one every STREAK_STEP consecutive days with 💩, the 💩 of the mont
 | `season_of(day)` | The season of a day. | `announce`, `cmd_conquests`, `miniapp` |
 | `season_results(history)` | The titles of every season with a conquest. | `announce`, `cmd_conquests`, `miniapp` |
 | `trophies_by_user(users_rows, today, history)` | The trophies of every user who has at least one. | `cmd_records`, `miniapp` |
+| `class GroupRecap` | The year of a group. | only its own module |
+| `group_recap(daily, history, year)` | The year in review of a group. | none in the package |
 
 ## webhook.py
 
