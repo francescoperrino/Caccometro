@@ -34,8 +34,9 @@ def now_rome():
 # Italian weekday names, Monday first, written out like MONTH_NAMES
 WEEKDAY_NAMES = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica']
 
-# Fixed public holidays in Italy as (month, day): the local patron saints are not included
-HOLIDAYS = {(1, 1), (1, 6), (4, 25), (5, 1), (6, 2), (8, 15), (11, 1), (12, 8), (12, 25), (12, 26)}
+# Fixed public holidays in Italy as (month, day) -> name: the local patron saints are not included
+HOLIDAY_NAMES = {(1, 1): 'newyear', (1, 6): 'epiphany', (4, 25): 'liberation', (5, 1): 'labour', (6, 2): 'republic',
+                 (8, 15): 'ferragosto', (11, 1): 'allsaints', (12, 8): 'immaculate', (12, 25): 'christmas', (12, 26): 'stephen'}
 
 
 def easter(year):
@@ -57,6 +58,22 @@ def easter(year):
     return date(year, month, day + 1)
 
 
+def holiday_name(day):
+    """Which Italian public holiday a day is.
+
+    Args:
+        day (date): the day.
+
+    Returns:
+        str: a value of HOLIDAY_NAMES, 'easter' or 'easter_monday'; None on any other day.
+    """
+    if day == easter(day.year):
+        return 'easter'
+    if day == easter(day.year) + timedelta(days=1):
+        return 'easter_monday'
+    return HOLIDAY_NAMES.get((day.month, day.day))
+
+
 def is_holiday(day):
     """Whether a day is an Italian public holiday.
 
@@ -66,7 +83,7 @@ def is_holiday(day):
     Returns:
         bool: True for the fixed holidays, Easter and Easter Monday.
     """
-    return (day.month, day.day) in HOLIDAYS or day in (easter(day.year), easter(day.year) + timedelta(days=1))
+    return holiday_name(day) is not None
 
 
 def day_kind(day):

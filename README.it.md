@@ -47,7 +47,7 @@ Hai fatto il tuo dovere? Manda 💩 nel gruppo. Caccometro tiene il conto di tut
 <p align="center"><img src="docs/images/come_funziona_il_bot.svg" alt="Come funziona il Caccometro: mandi 💩, il bot la conta, conquisti un esagono con la posizione, confronti classifiche e statistiche, a mezzanotte del primo del mese si annuncia il 💩 del mese" width="600"></p>
 
 1. Aggiungi il bot al gruppo e manda `/start`.
-2. Quando hai fatto il tuo dovere manda un messaggio con 💩 o 🚽 (anche come sticker): il bot risponde con una frase divertente (cambia con l'ora e con il numero della 💩 del giorno), il conto di oggi e ricorda di mandare la posizione.
+2. Quando hai fatto il tuo dovere manda un messaggio con 💩 o 🚽 (anche come sticker): il bot risponde con una frase divertente (cambia con l'ora, il tipo di giorno e il numero della 💩 del giorno; la prima in un giorno festivo ha una frase di quella festa), il conto di oggi e ricorda di mandare la posizione.
 3. Entro 15 minuti dalla 💩 manda una posizione (📎 → Posizione) per conquistare la sua zona: vedi le [regole della conquista](#-regole).
 4. Usa i comandi qui sotto per classifiche, statistiche e record, oppure `/app` per la Mini App.
 5. Il bot parla italiano; per l'inglese un admin manda `/lingua en` (in privato chiunque).

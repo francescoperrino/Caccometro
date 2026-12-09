@@ -47,7 +47,7 @@ Done your duty? Send 💩 in the group. Caccometro keeps the count for everyone 
 <p align="center"><img src="docs/images/how_the_bot_works.svg" alt="How Caccometro works: you send 💩, the bot counts it, you conquer a hexagon with a location, you compare leaderboards and statistics, at midnight on the 1st the 💩 of the month is announced" width="600"></p>
 
 1. Add the bot to the group and send `/start`.
-2. When you have done your duty, send a message with 💩 or 🚽 (also as a sticker): the bot replies with a funny sentence (it changes with the time of day and with the count of the day), today's count and a reminder to send your location.
+2. When you have done your duty, send a message with 💩 or 🚽 (also as a sticker): the bot replies with a funny sentence (it changes with the time of day, the kind of day and the count of the day; the first one on a public holiday gets a sentence of that holiday), today's count and a reminder to send your location.
 3. Within 15 minutes of the 💩, send a location (📎 → Location) to conquer its tile: see the [conquest rules](#-rules).
 4. Use the commands below for leaderboards, statistics and records, or `/app` for the Mini App.
 5. The bot speaks Italian; for English an admin sends `/language en` (in a private chat anybody can).

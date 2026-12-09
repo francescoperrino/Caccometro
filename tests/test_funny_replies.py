@@ -111,3 +111,50 @@ def test_the_reply_follows_the_italian_hour_of_the_message(chat_id):
 def test_the_english_reply(chat_id):
     database.set_language(chat_id, "en")
     assert "💩 today: 1\n" in reply_at(10)
+
+
+# ---------------------------------------------------------------- the first poop of a public holiday (#232)
+
+HOLIDAYS_OF_2026 = {date(2026, 1, 1): "newyear", date(2026, 1, 6): "epiphany", date(2026, 4, 5): "easter",
+                    date(2026, 4, 6): "easter_monday", date(2026, 4, 25): "liberation", date(2026, 5, 1): "labour",
+                    date(2026, 6, 2): "republic", date(2026, 8, 15): "ferragosto", date(2026, 11, 1): "allsaints",
+                    date(2026, 12, 8): "immaculate", date(2026, 12, 25): "christmas", date(2026, 12, 26): "stephen"}
+
+
+def test_every_public_holiday_has_its_name_and_other_days_none():
+    assert {d: config.holiday_name(d) for d in HOLIDAYS_OF_2026} == HOLIDAYS_OF_2026
+    assert config.holiday_name(date(2026, 12, 24)) is None and config.holiday_name(date(2026, 4, 7)) is None
+    assert (config.holiday_name(date(2027, 3, 28)), config.holiday_name(date(2027, 3, 29))) == ("easter", "easter_monday")
+    assert (config.holiday_name(date(2028, 4, 16)), config.holiday_name(date(2028, 4, 17))) == ("easter", "easter_monday")
+    assert all(config.is_holiday(d) for d in HOLIDAYS_OF_2026) and not config.is_holiday(date(2026, 12, 24))
+
+
+def test_every_holiday_has_two_sentences_of_its_own():
+    for name in HOLIDAYS_OF_2026.values():
+        assert len(SENTENCES[("holiday", name)]) == 2
+
+
+def test_the_first_poop_of_a_holiday_has_only_the_sentences_of_that_holiday_at_any_hour():
+    for hour in (3, 7, 10, 13, 16, 21):
+        assert _poop_pool(hour, 1, "holiday", "christmas") == SENTENCES[("holiday", "christmas")]
+
+
+def test_from_the_second_poop_on_a_holiday_is_like_any_other_holiday():
+    for count in (2, 3, 5):
+        assert _poop_pool(10, count, "holiday", "christmas") == _poop_pool(10, count, "holiday")
+
+
+def test_a_day_that_is_not_a_holiday_is_unchanged():
+    assert _poop_pool(10, 1, "work") == _poop_pool(10, 1, "work", None)
+    assert _poop_pool(3, 1, "weekend", None) == SENTENCES[("first", "night")]
+
+
+def test_the_reply_to_the_first_poop_on_christmas_greets_christmas(chat_id):
+    sent = ROME.localize(datetime(2026, 12, 25, 10, 30))
+    upd = make_update(text="💩", date=sent)
+    asyncio.run(messages.handle_message(upd, make_context()))
+    first_line = upd.message.reply_text.call_args[0][0].split("\n")[0]
+    assert first_line in {s.format(name="@mario") for s in SENTENCES[("holiday", "christmas")]}
+    upd = make_update(text="💩", date=ROME.localize(datetime(2026, 12, 25, 11, 30)))
+    asyncio.run(messages.handle_message(upd, make_context()))   # the second one is a generic holiday sentence
+    assert upd.message.reply_text.call_args[0][0].split("\n")[0] not in {s.format(name="@mario") for s in SENTENCES[("holiday", "christmas")]}

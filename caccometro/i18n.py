@@ -126,6 +126,55 @@ EN = {
         "Holiday, and the bathroom does its part too: well done {name}.",
     "Festivo per tutti, tranne che per l'intestino di {name}.":
         "A holiday for everyone, except for {name}'s bowels.",
+    # the first 💩 of a public holiday (#232)
+    "Primo giorno dell'anno e prima 💩 di {name}: buon inizio!":
+        "First day of the year and the first 💩 of {name}: a good start!",
+    "Buon anno {name}: si comincia con una 💩.":
+        "Happy new year {name}: it starts with a 💩.",
+    "L'Epifania tutte le feste si porta via, e {name} si porta via la 💩.":
+        "Epiphany takes all the holidays away, and {name} takes the 💩 away.",
+    "La Befana ha portato carbone, {name} ha portato altro.":
+        "The Befana brought coal, {name} brought something else.",
+    "Buona Pasqua {name}: l'uovo di cioccolato fa il suo effetto.":
+        "Happy Easter {name}: the chocolate egg does its job.",
+    "Pasqua col trono: {name} festeggia a modo suo.":
+        "Easter on the throne: {name} celebrates in their own way.",
+    "Pasquetta: {name} fa la sua gita, fino al bagno.":
+        "Easter Monday: {name} goes on a trip, as far as the bathroom.",
+    "A Pasquetta {name} smaltisce uovo e colomba.":
+        "On Easter Monday {name} gets rid of the egg and the colomba.",
+    "Festa della Liberazione, e {name} si libera: buon 25 aprile!":
+        "Liberation Day, and {name} liberates: happy 25 April!",
+    "25 aprile: {name} festeggia la liberazione… intestinale.":
+        "25 April: {name} celebrates the liberation… of the bowels.",
+    "Festa dei lavoratori: {name} lavora, ma solo di intestino.":
+        "Labour Day: {name} works, but only with the bowels.",
+    "Primo maggio: {name} festeggia con una 💩, la fatica è sua.":
+        "1 May: {name} celebrates with a 💩, the effort is theirs.",
+    "Festa della Repubblica: {name} dà il suo contributo alla nazione.":
+        "Republic Day: {name} gives their contribution to the nation.",
+    "2 giugno: {name} onora la Repubblica con una 💩.":
+        "2 June: {name} honours the Republic with a 💩.",
+    "Buon Ferragosto {name}: caldo, relax e una 💩 al fresco.":
+        "Happy Ferragosto {name}: heat, relax and a 💩 in the cool.",
+    "Ferragosto: la 💩 di {name} vale doppio.":
+        "Ferragosto: the 💩 of {name} counts double.",
+    "Ognissanti: {name} fa 💩 con devozione.":
+        "All Saints: {name} does 💩 with devotion.",
+    "Giorno di Ognissanti: la 💩 di {name} è un piccolo miracolo.":
+        "All Saints' Day: the 💩 of {name} is a small miracle.",
+    "Immacolata: {name} apre la stagione natalizia, e anche il bagno.":
+        "Immaculate Conception: {name} opens the Christmas season, and the bathroom too.",
+    "8 dicembre: l'albero è fatto? {name} intanto ha fatto altro.":
+        "8 December: is the tree up? {name} has done something else meanwhile.",
+    "Buon Natale {name}! Il pranzo non è ancora cominciato e la 💩 è già qui.":
+        "Merry Christmas {name}! Lunch has not started yet and the 💩 is already here.",
+    "Natale: {name} fa spazio per il panettone.":
+        "Christmas: {name} makes room for the panettone.",
+    "Santo Stefano: {name} smaltisce il pranzo di ieri.":
+        "Boxing Day: {name} gets rid of yesterday's lunch.",
+    "26 dicembre: gli avanzi di Natale cominciano a fare effetto su {name}.":
+        "26 December: the Christmas leftovers start to work on {name}.",
     "Ponte o non ponte, {name} fa 💩 lo stesso.":
         "Bridge day or not, {name} does 💩 anyway.",
     "{name} è in ufficio o in ponte? La 💩 non lo dice.":

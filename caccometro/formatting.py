@@ -716,6 +716,31 @@ def _poop_sentences():
         ("holiday", None): [tr("{name} festeggia con una 💩: oggi non lavora nessuno."),
                             tr("Giorno di festa, e anche il bagno fa la sua parte: bravo {name}."),
                             tr("Festivo per tutti, tranne che per l'intestino di {name}.")],
+        # the first 💩 of a public holiday: the sentence of that holiday, whatever the hour (#232)
+        ("holiday", "newyear"): [tr("Primo giorno dell'anno e prima 💩 di {name}: buon inizio!"),
+                                 tr("Buon anno {name}: si comincia con una 💩.")],
+        ("holiday", "epiphany"): [tr("L'Epifania tutte le feste si porta via, e {name} si porta via la 💩."),
+                                  tr("La Befana ha portato carbone, {name} ha portato altro.")],
+        ("holiday", "easter"): [tr("Buona Pasqua {name}: l'uovo di cioccolato fa il suo effetto."),
+                                tr("Pasqua col trono: {name} festeggia a modo suo.")],
+        ("holiday", "easter_monday"): [tr("Pasquetta: {name} fa la sua gita, fino al bagno."),
+                                       tr("A Pasquetta {name} smaltisce uovo e colomba.")],
+        ("holiday", "liberation"): [tr("Festa della Liberazione, e {name} si libera: buon 25 aprile!"),
+                                    tr("25 aprile: {name} festeggia la liberazione… intestinale.")],
+        ("holiday", "labour"): [tr("Festa dei lavoratori: {name} lavora, ma solo di intestino."),
+                                tr("Primo maggio: {name} festeggia con una 💩, la fatica è sua.")],
+        ("holiday", "republic"): [tr("Festa della Repubblica: {name} dà il suo contributo alla nazione."),
+                                  tr("2 giugno: {name} onora la Repubblica con una 💩.")],
+        ("holiday", "ferragosto"): [tr("Buon Ferragosto {name}: caldo, relax e una 💩 al fresco."),
+                                    tr("Ferragosto: la 💩 di {name} vale doppio.")],
+        ("holiday", "allsaints"): [tr("Ognissanti: {name} fa 💩 con devozione."),
+                                   tr("Giorno di Ognissanti: la 💩 di {name} è un piccolo miracolo.")],
+        ("holiday", "immaculate"): [tr("Immacolata: {name} apre la stagione natalizia, e anche il bagno."),
+                                    tr("8 dicembre: l'albero è fatto? {name} intanto ha fatto altro.")],
+        ("holiday", "christmas"): [tr("Buon Natale {name}! Il pranzo non è ancora cominciato e la 💩 è già qui."),
+                                   tr("Natale: {name} fa spazio per il panettone.")],
+        ("holiday", "stephen"): [tr("Santo Stefano: {name} smaltisce il pranzo di ieri."),
+                                 tr("26 dicembre: gli avanzi di Natale cominciano a fare effetto su {name}.")],
         "any": [tr("Complimenti {name}!"),
                 tr("{name} ha fatto il suo dovere."),
                 tr("Un applauso per {name}, che non si tira indietro."),
@@ -738,8 +763,10 @@ def _poop_sentences():
     }
 
 
-def _poop_pool(hour, count, day_kind="work"):
+def _poop_pool(hour, count, day_kind="work", holiday=None):
     """The sentences a 💩 can be answered with, by Italian hour, by kind of day and by count of the day.
+
+    The first 💩 of a public holiday only has the sentences of that holiday (#232).
 
     The first and the 3rd or more 💩 of the day have their own sentences: those of their time slot when there are
     some, else the slot's ones with the generic ones and those of that count. The 2nd has the slot and the generic ones.
@@ -749,11 +776,14 @@ def _poop_pool(hour, count, day_kind="work"):
         hour (int): the Italian hour, 0 to 23.
         count (int): which 💩 of the day it is.
         day_kind (str): "work", "weekend", "holiday" or "bridge", from config.day_kind.
+        holiday (str): which holiday it is, from config.holiday_name; None on other days.
 
     Returns:
         list: the sentences, with a {name} to fill.
     """
     sentences, slot = _poop_sentences(), _slot(hour)
+    if holiday and count == 1:
+        return sentences[("holiday", holiday)]
     kind = "first" if count == 1 else "third" if count >= 3 else None
     if (kind, slot) in sentences:
         return sentences[(kind, slot)]
@@ -761,7 +791,7 @@ def _poop_pool(hour, count, day_kind="work"):
     return sentences[slot] + of_the_day + sentences["any"] + sentences.get((kind, None), [])
 
 
-def poop_sentence(name, hour, count, day_kind="work"):
+def poop_sentence(name, hour, count, day_kind="work", holiday=None):
     """A random sentence for a 💩.
 
     Args:
@@ -769,11 +799,12 @@ def poop_sentence(name, hour, count, day_kind="work"):
         hour (int): the Italian hour the 💩 was sent.
         count (int): which 💩 of the day it is.
         day_kind (str): "work", "weekend", "holiday" or "bridge".
+        holiday (str): which holiday it is, from config.holiday_name; None on other days.
 
     Returns:
         str: the sentence.
     """
-    return random.choice(_poop_pool(hour, count, day_kind)).format(name=name)
+    return random.choice(_poop_pool(hour, count, day_kind, holiday)).format(name=name)
 
 
 def last_poop_sentence(name, days, last_day=None):
