@@ -782,7 +782,7 @@ def _holders(user_ids, names, size=14):
 
     Args:
         user_ids (list): the user IDs.
-        names (dict): {user ID: name}.
+        names (dict): {user ID: name}; a user the chat does not know is written as the ID.
         size (int): the longest name written, in characters; two names get half of it each.
 
     Returns:
@@ -791,7 +791,8 @@ def _holders(user_ids, names, size=14):
     if len(user_ids) > 2:
         return tr("{n} persone").format(n=len(user_ids))
     limit = size if len(user_ids) == 1 else size // 2
-    short = [names[u] if len(names[u]) <= limit else names[u][:limit - 1] + '…' for u in user_ids]
+    full = [names.get(u, str(u)) for u in user_ids]
+    short = [name if len(name) <= limit else name[:limit - 1] + '…' for name in full]
     return short[0] if len(short) == 1 else tr("{a} e {b}").format(a=short[0], b=short[1])
 
 

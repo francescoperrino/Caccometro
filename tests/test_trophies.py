@@ -488,3 +488,29 @@ def test_dry_run_saves_the_picture(seed, chat_id, capsys, monkeypatch, tmp_path)
     announce.main(["--date", "2027-01-01", "--dry-run"])
     assert (tmp_path / "samples" / f"group_recap_{chat_id}.png").read_bytes().startswith(b"\x89PNG")
     assert "picture of the year saved" in capsys.readouterr().out
+
+
+def test_a_picture_that_cannot_be_drawn_does_not_silence_the_text(seed, chat_id, monkeypatch):
+    _busy_year(seed)
+    sent = []
+
+    class FakeBot:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def send_message(self, chat, text, parse_mode=None, reply_markup=None):
+            sent.append("text")
+
+    monkeypatch.setattr(announce, "application", type("App", (), {"bot": FakeBot()})())
+    monkeypatch.setattr(announce, "_group_card", lambda chat, today: 1 / 0)
+    run(announce._announce(date(2027, 1, 1)))
+    assert sent == ["text"]
+
+
+def test_the_picture_names_a_user_the_chat_does_not_know_by_the_id(seed, chat_id):
+    _busy_year(seed)
+    database.add_count(4242, "2026-03-01", 99, chat_id)   # counted, never registered: the podium names it by the ID
+    assert announce._group_card(chat_id, date(2027, 1, 1)).startswith(b"\x89PNG")

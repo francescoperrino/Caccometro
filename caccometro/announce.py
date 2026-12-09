@@ -118,10 +118,15 @@ async def _announce(today: date, dry_run=False):
     messages = []
     for chat_id in _chat_ids():
         try:
-            text, card = _announcement(chat_id, today), _group_card(chat_id, today)
+            text = _announcement(chat_id, today)
         except Exception:
             logger.exception(f"Announcement for chat {chat_id} failed")
             continue
+        try:   # apart: a picture that cannot be drawn must not silence the text
+            card = _group_card(chat_id, today)
+        except Exception:
+            logger.exception(f"Picture of the year for chat {chat_id} failed")
+            card = None
         if text is not None or card is not None:
             messages.append((chat_id, text, _recap_button(chat_id, today, card is not None), card))
     if dry_run:
